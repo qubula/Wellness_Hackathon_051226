@@ -10,7 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **60 s camera check (now)**: Settle is open and recording camera data. Please sit still facing the screen in even light for 60 s (no typing), then write "done". This is to fix the heart rate, which still doesn't lock live (see docs/audit.md).
+  - **→** 
 
 ## AI suggestions
 
@@ -30,6 +31,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## To build
 
+- Audit fixes (docs/audit.md): camera pulse quality live (after Kuba's 60 s still check), neutral body alignment when signals are missing, lower CPU on the summary screen.
 - Kuba test: test panel (⌥⌘D), camera bpm vs your taps, and how the sound feels.
 - Sound tuning after Kuba's feedback. Claude Code.
 - Final look of the sphere and screens, from INSPO.md. Waits on Kuba's inspiration.

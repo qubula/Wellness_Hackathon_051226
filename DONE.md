@@ -30,3 +30,4 @@
 - 13:32 v3 visuals (Claude Code): per-goal evolution stories in Evolution.swift + shader spread/yOffset/order, tuner/pulse text removed, progress line for 3 min. Snapshot-checked. Agents on 3-min timeline, per-breath evolution, evolving sound.
 - 13:40 v3 complete and relaunched: 3-min programs evolving per breath, silent tuner, evolving sound, visual stories. All package tests green.
 - 13:42 Adaptive loop merged: eyes (Mistral), body state + director + personalisation (Mistral), sound response (Mistral), body chip + summary adjustments (Claude Code). AGENTS rule 0: questions only in WORKING.md.
+- 13:55 Audit: fixed crash 5 s into every session (CalmScore range). Live 180 s session OK end to end. Open: camera quality 0 live, alignment bias, summary CPU. See docs/audit.md.
