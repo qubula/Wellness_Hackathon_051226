@@ -21,6 +21,8 @@ final class AppModel {
     @ObservationIgnored let camera = CameraPulse()
     @ObservationIgnored let fusion = SignalFusion()
     @ObservationIgnored let coherence = CoherenceMeter()
+    @ObservationIgnored let bodyEstimator = BodyStateEstimator()
+    @ObservationIgnored let director = Director()
     @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
@@ -37,6 +39,8 @@ final class AppModel {
         controller.add(camera)
         controller.add(fusion)
         controller.add(coherence)
+        controller.add(bodyEstimator)
+        controller.add(director)
         controller.add(beatLog)
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
@@ -143,7 +147,11 @@ final class AppModel {
                                         breathingStart: sessionStart + SessionTimeline.calibrateEnd,
                                         breathingEnd: sessionStart + SessionTimeline.breatheEnd,
                                         duration: SessionTimeline.closeEnd,
-                                        breathPeriod: period)
+                                        breathPeriod: period,
+                                        measuredRSA: SessionProgram.forIntent(state.intent).measuresRSA,
+                                        adjustments: AdaptSummary.adjustments(from: state.adapt.log),
+                                        bodyStory: AdaptSummary.bodyStory(baselineBPM: state.body.baselineBPM,
+                                                                          endBPM: state.pulse.smoothedBPM))
     }
 }
 

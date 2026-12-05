@@ -70,7 +70,11 @@ enum SnapshotRunner {
         },
         Case(name: "12-summary", intent: .calm) { s in
             s.phase = .summary
-            s.summary = SessionSummary(startBPM: 74, endBPM: 66, startRSA: 2.1, endRSA: 5.4, duration: 300)
+            var sum = SessionSummary(startBPM: 74, endBPM: 66, startRSA: 2.1, endRSA: 5.4, duration: 180)
+            sum.adjustments = ["At 0:48 your heart rate was rising, so we lengthened your out-breath.",
+                               "At 1:22 you were restless, so we slowed the visuals."]
+            sum.bodyStory = "You settled 8 bpm below your starting rate."
+            s.summary = sum
         },
         Case(name: "13-summary-nodata", intent: .focus) { s in
             s.phase = .summary; s.summary = SessionSummary(duration: 300)

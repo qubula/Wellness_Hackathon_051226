@@ -30,6 +30,9 @@ struct SummaryView: View {
     }
 
     private var headline: String {
+        if !summary.measuredRSA {
+            return summary.bodyStory.isEmpty ? "You took \(summary.breathsTaken) breaths." : summary.bodyStory
+        }
         if let ratio = rsaRatio, ratio > 1.05 {
             return "Your heart followed your breath \(String(format: "%.1f", ratio))× more closely."
         }
@@ -54,11 +57,28 @@ struct SummaryView: View {
                     .tracking(-0.4)
                     .opacity(0.92)
                     .multilineTextAlignment(.center)
+                if summary.measuredRSA && !summary.bodyStory.isEmpty {
+                    Text(summary.bodyStory)
+                        .font(.system(size: 15, weight: .regular))
+                        .opacity(0.7)
+                }
                 if hasBPM {
                     Text("Heart rate \(Int(summary.startBPM.rounded())) → \(Int(summary.endBPM.rounded())) bpm")
                         .font(.system(size: 14, weight: .regular).monospacedDigit())
                         .opacity(0.55)
                 }
+            }
+
+            if !summary.adjustments.isEmpty {
+                VStack(spacing: 8) {
+                    Text("WHAT SETTLE ADJUSTED FOR YOU")
+                        .font(.system(size: 11, weight: .medium)).tracking(1.4).opacity(0.5)
+                    ForEach(summary.adjustments, id: \.self) { line in
+                        Text(line).font(.system(size: 14, weight: .regular)).opacity(0.75)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
             }
 
             Spacer()

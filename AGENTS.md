@@ -3,6 +3,7 @@
 Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `WORKING.md`. Design: `ARCHITECTURE.md`. Ownership: `TASKS.md`.
 
 ## Communication (Kuba's standing rule)
+0. **Before every chat reply:** (a) put any question for Kuba under **Questions for Kuba** in `WORKING.md`, never only in chat; (b) put plans, explanations and status in the files; (c) the chat reply is then at most 1–3 short lines pointing to the file ("Updated WORKING.md: one question for you").
 1. **Chat is minimal.** Usually one line: "Updated WORKING.md" or a one-line question. Max 3 lines unless Kuba asks for more.
 2. **Never repeat in chat what is already written in the markdown files.** Point to the file and section instead. Kuba reads the files and asks in chat if they want more detail.
 3. Use chat for questions to Kuba and to answer Kuba's questions, not for status reports.
