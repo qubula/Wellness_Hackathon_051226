@@ -42,6 +42,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Recap is now a Wrapped-style story: cards that auto-advance (click or → to skip). Where you got to (worlds unlocked by your body), your heart (−7 bpm + its curve), time in sync, personal best, eyes, then "Step away".
+- Live HEART · BREATH · EYES indicators under the world bars: each lights up when it pushes you forward, and HEART shows +/− bpm vs your start. What each signal does: [docs/signals.md](docs/signals.md).
 - Guidance is always on again: the serif cue always says Breathe in / Breathe out / Hold (countdowns in power rounds), with a hairline under it that fills over each step so you know how long. The background zoom per breath is gentler.
 - Flicker fix: causes were the screen dimming on every blink (raw eye signal), a sharp heartbeat zoom, finger-pressure jitter on the form, and the shape morph sliding back and forth. Now everything body-driven is smoothed over 1–4 s, the heartbeat is a soft rounded swell, the form follows the smooth guide breath, and morphs only move forward.
 - One large soft form in the session, morphing circle → squircle → rounded triangle (pointing up) → line → back to a circle as you land, across the worlds. Fingers just rest (no pressing per breath). Your finger pressure only gently colours the motion. Cues: "Breathe in as it grows" / "Breathe out as it softens".

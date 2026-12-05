@@ -38,3 +38,4 @@
 - 15:02 Pivot C complete + audited (633 tests, live session end to end, 2 fixes). Relaunched.
 - 15:12 Visuals v5 from Kuba's inspo (Claude Code), snapshot-checked, relaunched.
 - 15:20 Single morphing form, no press-to-breathe (Kuba feedback). Tests 633 green, snapshots checked.
+- 15:38 Story recap + live signal indicators + docs/signals.md (Claude Code).
