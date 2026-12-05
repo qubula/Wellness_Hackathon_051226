@@ -4,7 +4,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## My ideas (inbox)
 
--
+- 
 
 ## Decisions needed
 
@@ -12,14 +12,12 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Kuba's proposals
 
-- (none open)
+- [ ] **Shapes and composition**: presets vary not just colour and sound but form: sphere, egg, rounded square, triangle, line, and how many (one, a few, many), with different motion and arrangement. All forms still breathe with the same 4 s in / 6 s out. *How:* extend the sphere shader with a form parameter (signed-distance shapes morphing smoothly into each other) plus count/arrangement (1, 3 orbiting, or a slow field of many), and give each of the 4 variations per intent its own form. The tuner then also tests which form calms you. *Cost:* ~45 min (one Mistral shader agent, Claude Code sets the look). *Risk:* many moving forms can feel busy and break "feels like an object", so morphs stay slow (≥ 3 s) and "many" only appears in calmer intents if it tests well.
+  - **→** 
 
 ## AI proposals
 
-- [ ] **On-device model, not the Mistral API, for the type box**: Apple's local model is weak at open chat, but mapping a sentence to one of 7 states is easy for it. It keeps "nothing leaves your Mac" true and works offline at the demo. Mistral stays for building, not inside the app.
-  - **→**
-- [ ] **Breathing stays slow for every intent**: Energise/Focus change colour and sound only, not to fast breathing. *Why:* the evidence (HRV biofeedback) is for slow breathing, and the RSA before/after only works at ~6/min. Energise could use a brighter sound and a 5 s in / 5 s out pattern at most.
-  - **→**
+- (none open)
 
 ## My notes
 
@@ -33,11 +31,13 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 - All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
 - Product first: no video, storyboard or repo polish until the product direction and build are settled (Kuba). The early drafts in `video/` and `README.md` are parked and will be rewritten later.
 - Done: M5 summary screen (session-long beat log, RSA-first before/after).
-- Waiting on Kuba: test-panel results, ticks on the intent/colour proposals, INSPO.md for the sphere look.
+- Waiting on Kuba: test-panel results, tick on Shapes, INSPO.md for the look.
 
 ## Next (agreed)
 
-- Intent picker (chips + type box) and colour states as presets (Kuba, 12:30). Being built by Mistral. Defaults until you say otherwise: on-device model + keyword fallback, and breathing stays 4 s in / 6 s out for every intent (both still open under AI proposals).
+- Intent picker (chips + type box) and colour states as presets (Kuba, 12:30). Being built by Mistral.
+- Type box uses the on-device model + keyword fallback, never a cloud API (approved).
+- Breathing stays 4 s in / 6 s out for every intent. Intents change colour, sound and form (approved).
 - Tactic: Claude Code directs, Mistral builds (AGENTS.md rule 13). Claude Code specs, reviews, merges and wires. Mistral agents run in parallel.
 - Reference heart rate = tap-along: debug overlay (⌥⌘D), Space on each felt beat.
 - All review proposals (P1–P6, S1–S7, C1–C10) are in [Architecture](ARCHITECTURE.md).
