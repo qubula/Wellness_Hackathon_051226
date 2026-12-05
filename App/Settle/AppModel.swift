@@ -24,6 +24,7 @@ final class AppModel {
     @ObservationIgnored let recorder = SessionRecorder()
     @ObservationIgnored let sound = SoundEngine()
     @ObservationIgnored let autoStart = AutoStart()
+    @ObservationIgnored var replay: ReplayPlayer!
 
     init() {
         controller = SessionController(state: state)
@@ -32,9 +33,14 @@ final class AppModel {
         controller.add(camera)
         controller.add(fusion)
         controller.add(tuner)
+        replay = ReplayPlayer(state: state, clock: controller.clock)
+        recorder.attach(camera: camera, trackpad: trackpad)
+        controller.add(replay)
         controller.add(recorder)
         controller.add(sound)
         controller.add(autoStart)
+        replay.requestSessionStart = { [weak self] in self?.controller.startSession() }
+        replay.onFinished = { [weak self] in self?.endReplay() }
         autoStart.onStart = { [weak self] in self?.start() }
         controller.onFinish = { state in
             state.summary = AppModel.makeSummary(state)
@@ -54,10 +60,31 @@ final class AppModel {
         controller.skip(to: state.elapsed + 30)
     }
 
+    /// ⌥⌘R: play demo.json (or the latest recording) through the full pipeline, or stop it.
     func toggleReplay() {
-        // DECISION: ReplayMode lives in SettleRecording (Mistral, next wave). Until then this
-        // only flips the visible mark so the UI path is testable.
-        state.isReplay.toggle()
+        if replay.isActive {
+            replay.stop()
+            endReplay()
+        } else {
+            // Live sensors write state outside tick(), so they must be off during replay.
+            camera.stop()
+            trackpad.stop()
+            controller.reset()
+            replay.start()
+            if !replay.isActive { restartLiveSensors() }   // no recording found
+        }
+    }
+
+    private func endReplay() {
+        // DECISION: always go back to the quiet start screen after a replay. The controller's
+        // session start was on the replay clock, so continuing on the live clock would be wrong.
+        controller.reset()
+        restartLiveSensors()
+    }
+
+    private func restartLiveSensors() {
+        camera.start(state: state, clock: controller.clock)
+        trackpad.start(state: state, clock: controller.clock)
     }
 
     /// Tap-along reference: one felt beat (Space while the debug overlay is open).
