@@ -18,3 +18,5 @@
 | Snapshots | 19 screens render, no overlap |
 
 **Actions:** camera re-check with a fresh still-face dump (Kuba sits still 60 s) → camera agent. Neutral alignment when signals are missing → logic agent. Summary CPU → Claude Code (pause the shader under the summary).
+
+**13:58 follow-up:** alignment is now neutral when signals are missing, the director waits for confidence ≥ 0.35, and touch counts only while fingers rest (Mistral, tests green). The summary screen pauses the shader (CPU). Camera: waiting for Kuba's still check.
