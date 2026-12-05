@@ -136,6 +136,29 @@ smoothedBPM kept. Replay determinism: identical readings from identical samples.
 - Fixed ROI fractions instead of landmarks; motion is only a quality term, not compensated.
 - `bpmEffectiveTime` is exposed for tests/CalmScore alignment (calibrated lag ≈ 2.75 intervals).
 
+## Robust bpm: FFT fallback + graceful quality (14:10 fix, 10-min live dump)
+
+Measured on a fresh live dump: the beat detector locked onto a ~2.4 Hz artifact (beatBpm pinned
+144.6 while only ~20–29 beats/min accumulated) and `qAgree` was hard 0 for the whole session →
+quality 0.00, bpm nil forever. Fixes:
+
+- Published bpm = beat-to-beat when it agrees with the FFT (|diff| ≤ 8 bpm, S1 primary);
+  otherwise the **harmonic-checked, EMA-smoothed (τ=3 s) FFT peak** (10 s window, subharmonic
+  check: if f/2 carries ≥ 25 % of the peak power, use f/2). A plausible smoothed bpm beats none.
+- Quality degrades gracefully instead of hard 0: qAgree floored at 0.4 when both BPMs exist;
+  roiMotion is EMA-smoothed (τ=0.5 s) with motionFullScale 0.5 (live spikes reach 1.0);
+  new `qStable` term = agreement of consecutive FFT-window BPMs (≈0 on noise — this is what
+  keeps noise-only from publishing).
+- Confidence gate: first FFT must exist, `snrEma ≥ 0 dB` (hard floor; leakage/noise sit below),
+  quality ≥ 0.15 for a net 4 s (hysteresis decay 2×), ≥ 6 beats; revoked after 3 s below 0.05.
+- New public thread-safe API for the live UI: `recentWaveform(seconds:)` → band-passed POS
+  signal normalised to −1…1 with session-clock times; `recentBeats(seconds:)` → beat times.
+- `PulseDiagnostics` gained `qStable` (and fftBpm now reports the smoothed fallback).
+
+Dump replay after the fix: bpm published continuously on still segments (46→72 bpm tracking the
+FFT), quality 0.06–0.26 (graceful), hard 0 only during real motion; first bpm ≈ 10–15 s after the
+face is visible (the first ~3 s of every launch are near-black until the 3 s exposure lock).
+
 ## Eye signals (docs/adaptive.md) — same capture pipeline, on-device
 
 - `VNDetectFaceLandmarksRequest` (orientation `.up`, `regionOfInterest = face box`) every ~3rd

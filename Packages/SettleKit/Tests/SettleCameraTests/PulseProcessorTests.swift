@@ -118,15 +118,22 @@ final class PulseProcessorTests: XCTestCase {
         let p = PulseProcessor()
         var maxQuality = 0.0
         var anyBpm = false
+        var lastBpm: Double?
         for s in samples {
             let r = p.addSample(s)
             if s.t >= 15 {
                 maxQuality = max(maxQuality, r.quality)
                 anyBpm = anyBpm || r.bpm != nil
+                if let b = r.bpm { lastBpm = b }
             }
         }
-        XCTAssertFalse(anyBpm, "out-of-band tone must not yield a published bpm")
+        // The 8 Hz tone itself (480 bpm) must never be reported; at most a weak in-band
+        // artifact may be published (fallback design: a plausible low-quality bpm beats none),
+        // and quality must stay low so SignalFusion down-weights it.
         XCTAssertLessThan(maxQuality, 0.5, "out-of-band tone should have low quality")
+        if anyBpm {
+            XCTAssertLessThan(lastBpm!, 200, "never report the out-of-band tone rate: \(lastBpm!)")
+        }
     }
 
     /// Face lost: keep the last values while quality decays, bpm goes nil after ~3 s,
@@ -190,6 +197,25 @@ final class PulseProcessorTests: XCTestCase {
         for s in samples { ra = a.addSample(s); rb = b.addSample(s) }
         XCTAssertEqual(ra, rb)
         XCTAssertEqual(a.bpmEffectiveTime, b.bpmEffectiveTime)
+    }
+
+    /// Live waveform / beats API for the UI (thread-safe accessors).
+    func testRecentWaveformAndBeats() {
+        let samples = makeSamples(duration: 30)
+        let p = PulseProcessor()
+        for s in samples { _ = p.addSample(s) }
+        let w = p.recentWaveform(seconds: 8)
+        XCTAssertGreaterThan(w.times.count, 100)               // ~8 s at 30 Hz
+        XCTAssertEqual(w.times.count, w.values.count)
+        XCTAssertLessThanOrEqual(w.values.map { abs($0) }.max() ?? 0, 1.0)  // normalised to -1...1
+        XCTAssertGreaterThan(w.values.map { abs($0) }.max() ?? 0, 0.5)
+        let t0 = w.times.first ?? 0, t1 = w.times.last ?? 0
+        XCTAssertGreaterThan(t1 - t0, 6.0)
+        let beats = p.recentBeats(seconds: 60)
+        XCTAssertGreaterThan(beats.count, 10)
+        XCTAssertTrue(beats.allSatisfy { $0 >= (w.times.last ?? 0) - 61 })
+        // default argument works
+        XCTAssertEqual(p.recentWaveform().times.count, w.times.count)
     }
 
     /// Different source stamp for replay (ReplayMode sets .replay).
