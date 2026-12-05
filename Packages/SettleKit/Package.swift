@@ -38,7 +38,7 @@ let package = Package(
         // Tuner. Owner: Mistral.
         .target(name: "SettleTuner", dependencies: ["SettleCore", "SettleCalm"], swiftSettings: swift5),
         // SessionRecorder + ReplayMode. Owner: Mistral.
-        .target(name: "SettleRecording", dependencies: ["SettleCore"], swiftSettings: swift5),
+        .target(name: "SettleRecording", dependencies: ["SettleCore", "SettleCamera", "SettleTrackpad"], swiftSettings: swift5),
 
         .testTarget(name: "SettleSoundTests", dependencies: ["SettleSound"], swiftSettings: swift5),
         .testTarget(name: "SettleCameraTests", dependencies: ["SettleCamera"], swiftSettings: swift5),
