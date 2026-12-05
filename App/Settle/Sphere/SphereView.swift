@@ -13,6 +13,8 @@ struct SphereView: View {
                 let t = timeline.date.timeIntervalSince(startDate)
                 let look = SphereLook(state: state)
                 let forms = Self.formUniforms(state: state)
+                let theme = ThemeAnimator.shared.current(at: timeline.date)
+                let lightness = ThemeAnimator.shared.lightness(at: timeline.date)
                 Rectangle()
                     .fill(.black)
                     .colorEffect(ShaderLibrary.settleSphere(
@@ -32,7 +34,13 @@ struct SphereView: View {
                         .float(forms.countA),
                         .float(forms.countB),
                         .float(forms.countMorph),
-                        .float(forms.rotation)
+                        .float(forms.rotation),
+                        .color(theme.base.color),
+                        .color(theme.blobA.color),
+                        .color(theme.blobB.color),
+                        .color(theme.blobC.color),
+                        .float(Float(lightness)),
+                        .float(Float(theme.grain))
                     ))
             }
         }

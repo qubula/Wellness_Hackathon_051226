@@ -69,6 +69,7 @@ final class AppModel {
         Presets.select(intent: intent, activeIndex: state.tuner.activePreset)
         state.intent = intent
         state.tuner.activePreset = 0
+        ThemeAnimator.shared.set(intent)
     }
 
     /// Intent picker text field: resolve free text to an intent (keyword match, then on-device

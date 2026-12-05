@@ -50,13 +50,14 @@ struct SummaryView: View {
 
             VStack(spacing: 10) {
                 Text(headline)
-                    .font(.system(size: 22, weight: .light))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .font(.system(size: 32, weight: .regular, design: .serif))
+                    .tracking(-0.4)
+                    .opacity(0.92)
                     .multilineTextAlignment(.center)
                 if hasBPM {
                     Text("Heart rate \(Int(summary.startBPM.rounded())) → \(Int(summary.endBPM.rounded())) bpm")
-                        .font(.system(size: 14, weight: .light))
-                        .foregroundStyle(.white.opacity(0.45))
+                        .font(.system(size: 14, weight: .regular).monospacedDigit())
+                        .opacity(0.55)
                 }
             }
 
@@ -64,19 +65,22 @@ struct SummaryView: View {
 
             VStack(spacing: 18) {
                 Text("Now step away. Take a 10-minute walk.")
-                    .font(.system(size: 17, weight: .light))
-                    .foregroundStyle(.white.opacity(0.65))
+                    .font(.system(size: 20, weight: .regular, design: .serif))
+                    .opacity(0.8)
                 Button("Done", action: onDone)
                     .buttonStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.white.opacity(0.35))
+                    .font(.system(size: 13, weight: .medium))
+                    .padding(.horizontal, 18).padding(.vertical, 8)
+                    .background(.primary.opacity(0.08), in: Capsule())
+                    .opacity(0.8)
             }
             .padding(.bottom, 48)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black.opacity(0.55))
+        .background(.ultraThinMaterial)
         .opacity(shown ? 1 : 0)
-        .animation(.easeInOut(duration: 2.2), value: shown)
+        .blur(radius: shown ? 0 : 12)
+        .animation(.smooth(duration: 1.6), value: shown)
         .onAppear {
             shown = true
             // DECISION: take keyboard focus so Esc/Return reach this screen's handlers;
@@ -107,9 +111,9 @@ struct BreathWaves: View {
     var body: some View {
         Canvas { ctx, size in
             let mid = size.height / 2
-            wave(ctx, size, rsa: before, color: .white.opacity(0.20), lineWidth: 1.5,
+            wave(ctx, size, rsa: before, color: .primary.opacity(0.22), lineWidth: 1.5,
                  progress: progressBefore, mid: mid)
-            wave(ctx, size, rsa: after, color: Color(red: 0.55, green: 0.75, blue: 1.0).opacity(0.9),
+            wave(ctx, size, rsa: after, color: .primary.opacity(0.85),
                  lineWidth: 2.5, progress: progressAfter, mid: mid)
         }
         .onAppear {

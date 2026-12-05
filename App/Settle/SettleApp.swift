@@ -17,11 +17,11 @@ struct SettleApp: App {
         .commands {
             CommandMenu("Session") {
                 Button("Start Session") { model.start() }
-                    .keyboardShortcut(.return, modifiers: [])
+                    .keyboardShortcut(.return, modifiers: [.command])
                 Button("Skip Ahead 30 s") { model.skipAhead() }
                     .keyboardShortcut(.rightArrow, modifiers: [.command])
                 Button("Back to Start") { model.reset() }
-                    .keyboardShortcut(.escape, modifiers: [])
+                    .keyboardShortcut(".", modifiers: [.command])
                 Divider()
                 Button("Test Panel") { model.state.debugVisible.toggle() }
                     .keyboardShortcut("d", modifiers: [.command, .option])
