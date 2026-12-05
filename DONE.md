@@ -39,3 +39,4 @@
 - 15:12 Visuals v5 from Kuba's inspo (Claude Code), snapshot-checked, relaunched.
 - 15:20 Single morphing form, no press-to-breathe (Kuba feedback). Tests 633 green, snapshots checked.
 - 15:38 Story recap + live signal indicators + docs/signals.md (Claude Code).
+- 15:45 Swiss typography redesign (Claude Code), snapshot-checked.

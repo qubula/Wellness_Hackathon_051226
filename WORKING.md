@@ -42,6 +42,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Swiss redesign: one typeface (Helvetica Neue), two extremes (112–160 pt display vs 11 pt tracked labels, one 15 pt body), everything flush-left on one 40 pt margin. No serif, no dots, no decoration. The new world's name appears huge when you unlock it. Story cards use the same system.
 - Recap is now a Wrapped-style story: cards that auto-advance (click or → to skip). Where you got to (worlds unlocked by your body), your heart (−7 bpm + its curve), time in sync, personal best, eyes, then "Step away".
 - Live HEART · BREATH · EYES indicators under the world bars: each lights up when it pushes you forward, and HEART shows +/− bpm vs your start. What each signal does: [docs/signals.md](docs/signals.md).
 - Guidance is always on again: the serif cue always says Breathe in / Breathe out / Hold (countdowns in power rounds), with a hairline under it that fills over each step so you know how long. The background zoom per breath is gentler.
