@@ -326,6 +326,15 @@ private struct BottomLines: View {
     let resolving: Bool
     let result: IntentResult?
 
+    /// Idle is loud (72). Once the exercise starts the words step back so the screen leads:
+    /// cue 36, countdown 56, a new world's name 64 for a moment.
+    static func size(_ state: SessionState, _ text: String) -> CGFloat {
+        if state.phase == .idle { return 72 }
+        if Int(text) != nil { return 56 }
+        if text == state.world.name { return 64 }
+        return 36
+    }
+
     private var main: (text: String, weak: Bool) {
         switch state.phase {
         case .idle:
@@ -380,8 +389,9 @@ private struct BottomLines: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
                 Text(m.text)
-                    .font(Type.display(state.phase == .idle ? 72 : (Int(m.text) != nil ? 160 : 112)))
-                    .tracking(Type.tight(state.phase == .idle ? 72 : 112))
+                    .font(Type.display(Self.size(state, m.text)))
+                    .tracking(Type.tight(Self.size(state, m.text)))
+                    .opacity(state.phase == .idle ? 1 : 0.85)
                     .lineLimit(1).minimumScaleFactor(0.4)
                     .opacity(m.weak ? 0.42 : 0.92)
                     .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
@@ -391,7 +401,7 @@ private struct BottomLines: View {
                     TypewriterHint().transition(.blurReplace)
                 }
             }
-            .frame(height: 150, alignment: .bottomLeading)
+            .frame(height: state.phase == .idle ? 150 : 80, alignment: .bottomLeading)
             .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
 
             if state.phase == .breathing || state.phase == .calibrating || state.phase == .closing {
