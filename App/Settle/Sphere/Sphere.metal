@@ -193,7 +193,9 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      float lightness, float grainAmount,
                                      float coherence, float energy,
                                      float spread, float yOffset, float order,
-                                     float squeeze, float bgLift, float screenPulse) {
+                                     float squeeze, float bgLift, float screenPulse,
+                                     float psy, float warp, float kaleido, float breathRipple,
+                                     float tunnel, float huePhase, float breathAmp) {
     float minDim = min(size.x, size.y);
     float2 p0 = (pos - size * 0.5) / minDim;
     float2 p = p0 - float2(0.0, yOffset);
@@ -207,11 +209,51 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     lab = mix(lab, toOklab(float3(bgA.rgb)), exp(-dot(w - cA, w - cA) / 0.16) * 0.95);
     lab = mix(lab, toOklab(float3(bgB.rgb)), exp(-dot(w - cB, w - cB) / 0.13) * 0.95);
     lab = mix(lab, toOklab(float3(bgC.rgb)), exp(-dot(w - cC, w - cC) / 0.11) * 0.90);
+
+    // ---- the journey layer: full-screen, flowing, breathing (docs/experience.md §8) ----
+    if (psy > 0.01) {
+        float r0 = length(p0);
+        // Whole field zooms with the breath: in = expands toward you, out = recedes.
+        float2 q = p0 * (1.0 - 0.16 * (breath - 0.5) * breathAmp);
+        // Kaleidoscope: fold angle into k segments, slowly rotating.
+        if (kaleido > 0.5) {
+            float k = kaleido;
+            float a = atan2(q.y, q.x) + time * 0.03;
+            float seg = 6.2831853 / k;
+            float af = abs(fmod(a + 100.0 * seg, seg) - 0.5 * seg);
+            float2 kq = float2(cos(af), sin(af)) * length(q);
+            q = mix(q, kq, clamp(kaleido / 3.0, 0.0, 1.0));
+        }
+        // Tunnel (Focus): log-polar zoom toward the centre, rounded-square rings.
+        if (tunnel > 0.01) {
+            float sq = pow(pow(abs(q.x), 4.0) + pow(abs(q.y), 4.0), 0.25);
+            float lz = log(max(sq, 1e-3));
+            q = mix(q, float2(lz * 0.6 - time * 0.08, atan2(q.y, q.x) * 0.3), tunnel);
+        }
+        // Domain warp (flowing, liquid).
+        float2 q1 = q + warp * 0.45 * float2(fbm(q * 1.4 + float2(0.0, time * 0.05)),
+                                              fbm(q * 1.4 + float2(5.2, -time * 0.045)));
+        float2 q2 = q + warp * 0.55 * float2(fbm(q1 * 2.1 + float2(1.7, 9.2) + time * 0.03),
+                                              fbm(q1 * 2.1 + float2(8.3, 2.8) - time * 0.035));
+        float v = fbm(q2 * 1.8);
+        // Palette: travel through the theme's four colours in OKLab, cycling with huePhase.
+        float idx = fract(v * 1.6 + huePhase) * 4.0;
+        float3 c0 = toOklab(float3(bgBase.rgb)), c1 = toOklab(float3(bgA.rgb));
+        float3 c2 = toOklab(float3(bgB.rgb)), c3 = toOklab(float3(bgC.rgb));
+        float f = fract(idx); f = f * f * (3.0 - 2.0 * f);
+        float3 pl = idx < 1.0 ? mix(c0, c1, f) : idx < 2.0 ? mix(c1, c2, f) : idx < 3.0 ? mix(c2, c3, f) : mix(c3, c0, f);
+        // Breath ripples: bands travel outward on the in-breath, inward on the out-breath.
+        float bands = sin(r0 * 22.0 - breath * 12.566);
+        pl.x += breathRipple * 0.07 * bands * smoothstep(0.02, 0.25, r0);
+        // Chroma boost: more saturated as the journey deepens.
+        pl.yz *= 1.0 + 0.25 * psy;
+        lab = mix(lab, pl, psy);
+    }
     // Whole field breathes (soft, peripheral: you don't have to stare at the centre) and carries a
     // faint heartbeat at the edges (interoception). Low amplitude, ≤ 2 Hz: no flicker.
     float edge = smoothstep(0.25, 0.85, length(p0 * float2(1.0, 1.25)));
-    lab.x += 0.035 * (breath - 0.5) * (1.0 - 0.5 * edge);
-    lab.x += 0.030 * beat * screenPulse * edge;
+    lab.x += (0.035 + 0.07 * breathAmp) * (breath - 0.5) * (1.0 - 0.3 * edge);
+    lab.x += (0.030 + 0.04 * psy) * beat * screenPulse * edge;
     lab.x += bgLift;
     float3 bg = fromOklab(lab);
 

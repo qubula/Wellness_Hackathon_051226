@@ -75,3 +75,43 @@ enum Evolution {
                      yOffset: m(a.yOffset, b.yOffset), order: m(a.order, b.order))
     }
 }
+
+/// The full-screen journey layer (docs/experience.md §8): how psychedelic, warped, kaleidoscopic
+/// and ripply the whole screen is, by goal and by where you are in the arc.
+enum Journey {
+    struct Params { var psy, warp, kaleido, ripple, tunnel, hueSpeed, breathAmp: Double }
+
+    private static func ss(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let t = min(max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t)
+    }
+
+    static func params(_ intent: SessionIntent, phase: SessionPhase, elapsed: Double) -> Params {
+        // Intent character: (warp, hue speed, kaleido max, tunnel)
+        let ch: (warp: Double, hue: Double, k: Double, tunnel: Double)
+        switch intent {
+        case .calm: ch = (0.8, 0.010, 6, 0)
+        case .energize: ch = (1.25, 0.060, 8, 0)
+        case .focus: ch = (0.5, 0.015, 0, 1)
+        case .balance: ch = (0.7, 0.015, 4, 0)
+        case .grounding: ch = (0.6, 0.008, 4, 0)
+        case .contemplative: ch = (1.0, 0.012, 8, 0)
+        case .joy: ch = (1.0, 0.040, 6, 0)
+        }
+        guard phase != .idle && phase != .summary else {
+            // Idle: alive but quiet, a soft flowing field.
+            return Params(psy: 0.28, warp: 0.5 * ch.warp, kaleido: 0, ripple: 0, tunnel: 0.3 * ch.tunnel,
+                          hueSpeed: 0.006, breathAmp: 0.3)
+        }
+        let e = elapsed
+        // Arc: arrive (engaging right away) → rhythm → deepen → peak → land.
+        let rise = 0.55 + 0.25 * ss(0, 20, e) + 0.2 * ss(55, 100, e)          // 0.55 → 1.0
+        let land = 1 - 0.7 * ss(145, 175, e)
+        let psy = min(1, rise) * land
+        let warp = ch.warp * (0.45 + 0.55 * ss(10, 100, e)) * land
+        let kaleido = ch.k * ss(30, 110, e) * (1 - ss(145, 170, e))
+        let ripple = (0.8 + 0.2 * ss(0, 20, e)) * (1 - 0.6 * ss(150, 175, e))
+        let hue = ch.hue * (0.6 + 0.8 * ss(55, 120, e))
+        return Params(psy: psy, warp: warp, kaleido: kaleido.rounded(), ripple: ripple,
+                      tunnel: ch.tunnel * psy, hueSpeed: hue, breathAmp: 1.0 * land + 0.2)
+    }
+}

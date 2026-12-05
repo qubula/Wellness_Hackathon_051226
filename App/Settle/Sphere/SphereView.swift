@@ -6,6 +6,7 @@ import SettleCore
 struct SphereView: View {
     let state: SessionState
     @State private var clock = VisualClock()
+    @State private var huePhase = VisualClock()
 
     var body: some View {
         GeometryReader { geo in
@@ -13,6 +14,7 @@ struct SphereView: View {
                 // Visual time runs faster for energetic programs (integrated, so speed changes never jump).
                 let t = clock.advance(to: timeline.date, speed: (0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4)) * Biofeedback(state: state).tempo)
                 let bio = Biofeedback(state: state)
+                let journey = Journey.params(state.intent, phase: state.phase, elapsed: state.elapsed)
                 let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
                 let forms = Self.formUniforms(state: state, date: timeline.date)
@@ -50,7 +52,14 @@ struct SphereView: View {
                         .float(forms.order),
                         .float(Float(bio.squeeze)),
                         .float(Float(bio.bgLift)),
-                        .float(Float(bio.screenPulse))
+                        .float(Float(bio.screenPulse)),
+                        .float(Float(journey.psy)),
+                        .float(Float(journey.warp)),
+                        .float(Float(journey.kaleido)),
+                        .float(Float(journey.ripple)),
+                        .float(Float(journey.tunnel)),
+                        .float(Float(huePhase.advance(to: timeline.date, speed: journey.hueSpeed))),
+                        .float(Float(journey.breathAmp))
                     ))
             }
         }
