@@ -15,7 +15,7 @@ Status: `todo` · `doing` · `done` · `blocked`. One owner per module. Only edi
 | `CalmScore` | `Sources/CalmScore` | Mistral | todo | M4 |
 | `Tuner` | `Sources/Tuner` | Mistral | todo | M4 |
 | `SessionRecorder` + `ReplayMode` | `Sources/Recording` | Mistral | todo | M2–M7 |
-| `DebugOverlay` | `App/Debug` | Mistral | todo | M2 |
+| `DebugOverlay` + tap-along reference (Space = beat) | `App/Debug` | Mistral | todo | M2 |
 | `SessionUI` + summary | `App/UI` | Claude Code | todo | M5–M6 |
 | Repo docs / README | `README.md`, `docs/` | Mistral repo agent | todo | end |
 | Video storyboard | `video/` | Mistral video agent | todo | after M2 |

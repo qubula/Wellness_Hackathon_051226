@@ -12,25 +12,28 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 Write your answer after **→**. Once you answer, the AI moves the decision into Next (agreed) or Notes.
 
-- [ ] **Reference heart rate**: the Mac camera can't check itself, because that's the thing we're testing. Simplest independent check: count your pulse at wrist or neck for 30 s (×2) while the app shows its BPM. Or use a free phone fingertip app. OK with wrist count?
-  - **→** 
+- (none open)
 
 ## Next (agreed)
 
+- Reference heart rate = **tap-along**. With the debug overlay open (⌥⌘D), press Space on each beat you feel at your wrist or neck. The app shows tap BPM next to camera BPM and logs both. No phone needed. (Kuba's idea.)
 - All proposals approved (P1–P6, S1–S7, C1–C10). Now part of [Architecture](ARCHITECTURE.md). Ownership in [Tasks](TASKS.md).
 - Demo laptop = Kuba's M1 (macOS 27.2). Newest SwiftUI APIs are OK.
 - Kuba: gather UI inspiration to show the feel of the experience.
 - C5: new tagline (drafts in NOTES.md, Kuba to pick).
 
 ### Schedule (C10)
-| Time | Claude Code | Mistral agents |
-| --- | --- | --- |
-| 11:15–12:15 | M1: contracts, app shell, placeholder sphere, breath timer | Sound engine (breath pad) once contracts are in |
-| 12:15–13:30 | Sphere shader, session flow | M2 CameraPulse + recorder. M3 trackpad pressure/finger-down |
-| 13:30–14:30 | M5 summary, integration | M4 CalmScore + Tuner, replay, debug overlay. Video storyboard starts |
-| **14:30** | **Feature freeze.** Record demo sessions + video footage | |
-| 14:30–16:00 | M6 polish (visuals, sound) | Remotion video. README + docs |
-| 16:00–16:30 | M7 demo hardening, final push, submit | |
+
+
+| Time        | Claude Code                                                | Mistral agents                                                       |
+| ----------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
+| 11:15–12:15 | M1: contracts, app shell, placeholder sphere, breath timer | Sound engine (breath pad) once contracts are in                      |
+| 12:15–13:30 | Sphere shader, session flow                                | M2 CameraPulse + recorder. M3 trackpad pressure/finger-down          |
+| 13:30–14:30 | M5 summary, integration                                    | M4 CalmScore + Tuner, replay, debug overlay. Video storyboard starts |
+| **14:30**   | **Feature freeze.** Record demo sessions + video footage   |                                                                      |
+| 14:30–16:00 | M6 polish (visuals, sound)                                 | Remotion video. README + docs                                        |
+| 16:00–16:30 | M7 demo hardening, final push, submit                      |                                                                      |
+
 
 ## AI proposals
 

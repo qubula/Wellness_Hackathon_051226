@@ -40,7 +40,7 @@ Everything ─> SessionRecorder (JSON)    ReplayMode ─> recorded clock + sourc
 | `DebugOverlay` | ⌥⌘D. Raw signals, quality, active source, tuner state. Off by default. | Mistral |
 
 ## Validation (S7)
-No UBFC-rPPG / rPPG-Toolbox. Record our own sessions next to a reference device and compare with a short Python script in `tools/`.
+No UBFC-rPPG / rPPG-Toolbox. Reference = **tap-along**: in the debug overlay, Space = one felt beat (wrist or neck). `DebugOverlay` shows tap BPM (median of the last ~8 intervals) next to camera BPM. `SessionRecorder` logs the tap timestamps so `tools/` can compare offline. Target: camera within ±5 bpm of tap BPM.
 
 ## Presets (starting point, Claude Code refines after Kuba's UI inspiration)
 4 presets = { hue palette, sphere texture, sound timbre, base pitch }. Breathing rate is not part of a preset.
