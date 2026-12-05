@@ -20,6 +20,7 @@ final class AppModel {
     @ObservationIgnored let trackpad = TrackpadSensor()
     @ObservationIgnored let camera = CameraPulse()
     @ObservationIgnored let fusion = SignalFusion()
+    @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
     @ObservationIgnored let sound = SoundEngine()
@@ -33,6 +34,7 @@ final class AppModel {
         controller.add(trackpad)
         controller.add(camera)
         controller.add(fusion)
+        controller.add(beatLog)
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
         recorder.attach(camera: camera, trackpad: trackpad)
@@ -45,8 +47,10 @@ final class AppModel {
         replay.requestSessionStart = { [weak self] in self?.controller.startSession() }
         replay.onFinished = { [weak self] in self?.endReplay() }
         autoStart.onStart = { [weak self] in self?.start() }
-        controller.onFinish = { state in
-            state.summary = AppModel.makeSummary(state)
+        // DECISION: the call site passes the BeatLog (capture list, no retain cycle) — this is
+        // the one line outside makeSummary that had to change so makeSummary can read the log.
+        controller.onFinish = { [beatLog] state in
+            state.summary = AppModel.makeSummary(state, beatLog: beatLog)
         }
         controller.boot()
     }
@@ -100,21 +104,20 @@ final class AppModel {
         state.tapTimes = []
     }
 
-    static func makeSummary(_ state: SessionState) -> SessionSummary {
-        let beats = state.pulse.beatTimes
-        let breathStart = state.now - (SessionTimeline.closeEnd - SessionTimeline.calibrateEnd)
-        let breathEnd = state.now - (SessionTimeline.closeEnd - SessionTimeline.breatheEnd)
+    /// Closing-screen numbers (C6), computed from the session-long BeatLog instead of the
+    /// 60 s `state.pulse.beatTimes` window.
+    static func makeSummary(_ state: SessionState, beatLog: BeatLog) -> SessionSummary {
+        // Beat times are session-clock seconds. At finish, state.now - state.elapsed is the
+        // session start on that clock, so breathing ran [start + 30, start + 270].
+        // DECISION: pass explicit clock-time window bounds — sessionSummary's defaults
+        // (30/270) assume elapsed-based beat times, but live beat times are clock-based.
+        let sessionStart = state.now - state.elapsed
         let period = state.breath.inhaleSeconds + state.breath.exhaleSeconds
-        // DECISION: beatTimes only holds ~60 s, so "start" numbers are a best effort until the
-        // logic agent provides a session-long beat log. Fallback values keep the screen sane.
-        let startBPM = CalmScore.meanBPM(beatTimes: beats, from: breathStart, to: breathStart + 60) ?? 0
-        let endBPM = CalmScore.meanBPM(beatTimes: beats, from: breathEnd - 60, to: breathEnd) ?? 0
-        let startRSA = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: period,
-                                              from: breathStart, to: breathStart + 60) ?? 0
-        let endRSA = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: period,
-                                            from: breathEnd - 60, to: breathEnd) ?? 0
-        return SessionSummary(startBPM: startBPM, endBPM: endBPM, startRSA: startRSA, endRSA: endRSA,
-                              duration: SessionTimeline.closeEnd)
+        return CalmScore.sessionSummary(beatTimes: beatLog.beatTimes,
+                                        breathingStart: sessionStart + SessionTimeline.calibrateEnd,
+                                        breathingEnd: sessionStart + SessionTimeline.breatheEnd,
+                                        duration: SessionTimeline.closeEnd,
+                                        breathPeriod: period)
     }
 }
 
