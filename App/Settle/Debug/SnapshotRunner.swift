@@ -33,28 +33,37 @@ enum SnapshotRunner {
             s.experience.chapterElapsed = 1.5; s.experience.cue = "Breathe in"
         },
         Case(name: "08b-energize-power", intent: .energize) { s in
-            s.phase = .breathing; s.elapsed = 120; s.breath = BreathState(phase: 0.7)
-            s.experience.chapter = 2; s.experience.chapterTitle = "Deepen"; s.experience.chapterLine = "Faster now. Stay with it."
+            s.phase = .breathing; s.elapsed = 100; s.breath = BreathState(phase: 0.7)
+            s.experience.chapter = 2; s.experience.chapterTitle = "Deepen"; s.experience.chapterLine = ""
             s.experience.chapterElapsed = 30; s.experience.cue = "12"; s.experience.visualEnergy = 1; s.experience.intensity = 1
             s.pulse = PulseReading(bpm: 92, smoothedBPM: 92, quality: 0.8, source: .camera)
         },
         Case(name: "09-breathing-in", intent: .calm) { s in
-            s.phase = .breathing; s.elapsed = 52; s.breath = BreathState(phase: 0.9, isInhaling: true)
+            s.phase = .breathing; s.elapsed = 30; s.breath = BreathState(phase: 0.9, isInhaling: true)
             s.pulse = PulseReading(bpm: 71, smoothedBPM: 71, quality: 0.8, source: .camera)
             s.tuner.statusText = "trying a variation…"; s.tuner.status = .trying
             s.experience.chapter = 1; s.experience.chapterTitle = "Find the rhythm"; s.experience.chapterLine = "Follow the shape."
             s.experience.chapterElapsed = 2; s.experience.cue = "Breathe in"; s.experience.coherence = 0.3
         },
         Case(name: "10-breathing-contemplative", intent: .contemplative) { s in
-            s.phase = .breathing; s.elapsed = 140; s.breath = BreathState(phase: 0.3, isInhaling: false)
+            s.phase = .breathing; s.elapsed = 120; s.breath = BreathState(phase: 0.3, isInhaling: false)
             s.pulse = PulseReading(bpm: 66, smoothedBPM: 66, quality: 0.8, source: .camera)
             s.tuner.statusText = "keeping this, you're settling."; s.tuner.status = .keeping
             s.experience.chapter = 3; s.experience.chapterTitle = "Peak"; s.experience.chapterLine = "Notice your heartbeat."
             s.experience.chapterElapsed = 20; s.experience.cue = ""; s.experience.coherence = 0.85
             s.experience.coherenceRewardShown = true
         },
+        Case(name: "10b-relax-gathering", intent: .calm) { s in
+            s.phase = .breathing; s.elapsed = 45; s.breath = BreathState(phase: 0.5)
+        },
+        Case(name: "10c-balance-meeting", intent: .balance) { s in
+            s.phase = .breathing; s.elapsed = 50; s.breath = BreathState(phase: 0.5)
+        },
+        Case(name: "10d-ground-sinking", intent: .grounding) { s in
+            s.phase = .breathing; s.elapsed = 110; s.breath = BreathState(phase: 0.5)
+        },
         Case(name: "11-closing", intent: .calm) { s in
-            s.phase = .closing; s.elapsed = 285; s.breath = BreathState(phase: 0.4)
+            s.phase = .closing; s.elapsed = 170; s.breath = BreathState(phase: 0.4)
             s.experience.chapter = 4; s.experience.chapterTitle = "Land"; s.experience.chapterLine = "Let your breath return."
             s.experience.chapterElapsed = 45; s.experience.cue = "Breathe out"
         },

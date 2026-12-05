@@ -112,8 +112,9 @@ static float2 rot2(float2 p, float a) {
     return float2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 
-static float2 layout(int count, int i, float time) {
+static float2 layout(int count, int i, float time, float order) {
     if (count <= 1) return float2(0.0);
+    if (count == 2) return float2(i == 0 ? -0.24 : 0.24, 0.0);
     if (count == 3) {
         float a = 6.2831853 * (float(i) / 3.0) + time * (6.2831853 / 75.0);
         return float2(cos(a), sin(a)) * 0.27;
@@ -122,14 +123,19 @@ static float2 layout(int count, int i, float time) {
     float h2 = hash21(float2(float(i) * 3.1, float(i) * 11.3));
     float ang = 6.2831853 * h1;
     float rad = 0.07 + 0.19 * h2;
-    float2 base = float2(cos(ang), sin(ang)) * rad;
+    float2 field = float2(cos(ang), sin(ang)) * rad;
+    // order 0 = random field, 1 = evenly spaced ring (Reflect: noise → pattern).
+    float ra = 6.2831853 * float(i) / 13.0 + time * (6.2831853 / 90.0);
+    float2 ring = float2(cos(ra), sin(ra)) * 0.30;
+    float2 base = mix(field, ring, order);
     float2 drift = float2(cos(time * (6.2831853 / 55.0) + h1 * 6.2831853),
                           sin(time * (6.2831853 / 68.0) + h2 * 6.2831853)) * 0.022;
-    return base + drift;
+    return base + drift * (1.0 - order);
 }
 
 static float layoutScale(int count) {
     if (count <= 1) return 1.0;
+    if (count == 2) return 0.62;
     if (count == 3) return 0.42;
     return 0.27;
 }
@@ -149,14 +155,15 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                           float3 centreLight, float3 edgeLight, float3 centreDark, float3 edgeDark,
                           thread Acc& acc) {
     if (alpha < 0.004 || d > 0.5) return;
-    float depth = clamp(-d / max(rs, 1e-4), 0.0, 1.0);          // 0 at the edge, ~1 at the centre
+    // Depth: blend SDF depth with radial distance so boxes/triangles shade softly (no medial "X" ridges).
+    float depth = clamp(mix(-d / max(rs, 1e-4), 1.0 - length(q) / max(rs * 1.15, 1e-4), 0.6), 0.0, 1.0);
     float n = fbm(q * (5.0 / max(rs, 1e-3)) + float2(time * 0.02, -time * 0.015));
 
     // Edge: a wide soft band, thresholded against static noise for a sprayed, grainy edge.
     float soft = rs * mix(0.02, 0.22, mist);
     float cover = 1.0 - smoothstep(-soft, soft * 0.6, d);
     float spray = hash21(pos * 0.73);
-    float sprayed = smoothstep(spray - 0.18, spray + 0.18, cover);
+    float sprayed = smoothstep(spray - 0.18, spray + 0.18, cover) * smoothstep(0.0, 0.10, cover);
     // Coherence makes it beautiful: sprayed, grainy edge → smooth, luminous edge.
     cover = mix(cover, sprayed, (0.55 + 0.35 * grain) * (1.0 - 0.85 * coherence));
 
@@ -184,12 +191,14 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      float rotation,
                                      half4 bgBase, half4 bgA, half4 bgB, half4 bgC,
                                      float lightness, float grainAmount,
-                                     float coherence, float energy) {
+                                     float coherence, float energy,
+                                     float spread, float yOffset, float order) {
     float minDim = min(size.x, size.y);
-    float2 p = (pos - size * 0.5) / minDim;
+    float2 p0 = (pos - size * 0.5) / minDim;
+    float2 p = p0 - float2(0.0, yOffset);
 
     // ---- background: OKLab blob field, slow drift (periods 40–90 s) ----
-    float2 w = p + 0.06 * float2(fbm(p * 1.6 + time * 0.012), fbm(p * 1.6 - time * 0.010 + 7.0));
+    float2 w = p0 + 0.06 * float2(fbm(p0 * 1.6 + time * 0.012), fbm(p0 * 1.6 - time * 0.010 + 7.0));
     float2 cA = float2(-0.42 + 0.10 * sin(time * 0.071), -0.30 + 0.08 * cos(time * 0.053));
     float2 cB = float2( 0.45 + 0.09 * cos(time * 0.061),  0.22 + 0.10 * sin(time * 0.047));
     float2 cC = float2( 0.05 + 0.12 * sin(time * 0.039),  0.48 + 0.07 * cos(time * 0.067));
@@ -233,7 +242,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
         float wa = (i < nA) ? (1.0 - countMorph) : 0.0;
         float wb = (i < nB) ? countMorph : 0.0;
         if (wa > 0.004 && wb > 0.004 && sameCount) {
-            float2 c = layout(nA, i, time);
+            float2 c = layout(nA, i, time, order) * spread;
             float rs = baseR * layoutScale(nA);
             float2 q = rot2(p - c, -spin);
             float d = mix(sdShape(shapeA, q, rs), sdShape(shapeB, q, rs), morph);
@@ -241,17 +250,17 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                           centreLight, edgeLight, centreDark, edgeDark, acc);
         } else {
             if (wa > 0.004) {
-                float2 c = layout(nA, i, time);
+                float2 c = layout(nA, i, time, order) * spread;
                 float rs = baseR * layoutScale(nA) * mix(0.55, 1.0, wa);
                 float2 q = rot2(p - c, -spin);
-                shadeInstance(pos, q, sdShape(shapeA, q, rs), rs, wa, time, breath, grain, ripple, mist,
+                shadeInstance(pos, q, mix(sdShape(shapeA, q, rs), sdShape(shapeB, q, rs), morph), rs, wa, time, breath, grain, ripple, mist,
                               lightness, coherence, centreLight, edgeLight, centreDark, edgeDark, acc);
             }
             if (wb > 0.004) {
-                float2 c = layout(nB, i, time);
+                float2 c = layout(nB, i, time, order) * spread;
                 float rs = baseR * layoutScale(nB) * mix(0.55, 1.0, wb);
                 float2 q = rot2(p - c, -spin);
-                shadeInstance(pos, q, sdShape(shapeB, q, rs), rs, wb, time, breath, grain, ripple, mist,
+                shadeInstance(pos, q, mix(sdShape(shapeA, q, rs), sdShape(shapeB, q, rs), morph), rs, wb, time, breath, grain, ripple, mist,
                               lightness, coherence, centreLight, edgeLight, centreDark, edgeDark, acc);
             }
         }

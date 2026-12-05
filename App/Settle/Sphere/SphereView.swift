@@ -43,7 +43,10 @@ struct SphereView: View {
                         .float(Float(lightness)),
                         .float(Float(theme.grain)),
                         .float(Float(state.experience.coherence)),
-                        .float(Float(state.experience.visualEnergy))
+                        .float(Float(state.experience.visualEnergy)),
+                        .float(forms.spread),
+                        .float(forms.yOffset),
+                        .float(forms.order)
                     ))
             }
         }
@@ -63,46 +66,29 @@ struct SphereView: View {
         }
     }
 
-    /// Form A/B + morphs for the shader: the tuner's preset crossfade (~8 s blend) plus the
-    /// hidden test-panel override (keys 1–8, ~3 s morph via SphereFormPreview).
+    /// Form A/B + morphs + composition for the shader, from the goal's evolution story
+    /// (docs/experience.md §6), plus the intent-change morph at idle and the test-panel override.
     @MainActor
-    static func formUniforms(state: SessionState, date: Date) -> (
-        shapeA: Float, shapeB: Float, shapeMorph: Float,
-        countA: Float, countB: Float, countMorph: Float,
-        rotation: Float
-    ) {
+    static func formUniforms(state: SessionState, date: Date) -> Evolution.Frame {
         let anim = ThemeAnimator.shared
-        let active = SphereForm.forIntent(state.intent, variation: state.tuner.activePreset)
-        var blend = min(max(state.tuner.blend, 0), 1)
-        var prev = state.tuner.previousPreset.map { SphereForm.forIntent(state.intent, variation: $0) }
-        // Intent change at idle: morph from the previous intent's form with the theme crossfade.
+        let p = state.phase == .idle ? 0 : min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1)
+        var f = Evolution.frame(state.intent, p: p, breath: state.breath.phase)
+        // Intent change at idle: morph from the previous intent's opening frame.
         let themeP = anim.progress(at: date)
         if anim.fromIntent != anim.toIntent && themeP < 1 {
-            prev = SphereForm.forIntent(anim.fromIntent, variation: 0)
-            blend = themeP
+            let from = Evolution.frame(anim.fromIntent, p: 0, breath: state.breath.phase)
+            f = Evolution.blend(from, f, Float(themeP))
         }
-        let from = (prev != nil && blend < 1) ? prev! : active
-
-        var shapeA = Float(from.shape.rawValue)
-        var shapeB = Float(active.shape.rawValue)
-        var shapeMorph = Float(blend)
-        var countA = Float(from.count.rawValue)
-        var countB = Float(active.count.rawValue)
-        var countMorph = Float(blend)
-        let rotation = Float(from.rotation + (active.rotation - from.rotation) * blend)
-
         let pv = SphereFormPreview.shared
         if let fs = pv.forcedShape {
-            shapeA = Float((pv.shapeMorphFrom ?? active.shape).rawValue)
-            shapeB = Float(fs.rawValue)
-            shapeMorph = Float(pv.shapeProgress)
+            f.shapeA = Float(pv.shapeMorphFrom?.rawValue ?? Int(f.shapeA)); f.shapeB = Float(fs.rawValue)
+            f.shapeMorph = Float(pv.shapeProgress)
         }
         if let fc = pv.forcedCount {
-            countA = Float((pv.countMorphFrom ?? active.count).rawValue)
-            countB = Float(fc.rawValue)
-            countMorph = Float(pv.countProgress)
+            f.countA = Float(pv.countMorphFrom?.rawValue ?? Int(f.countA)); f.countB = Float(fc.rawValue)
+            f.countMorph = Float(pv.countProgress); f.spread = 1; f.order = 0
         }
-        return (shapeA, shapeB, shapeMorph, countA, countB, countMorph, rotation)
+        return f
     }
 
     /// Integrates visual time at a variable speed (no jumps when the speed changes).

@@ -230,7 +230,7 @@ private struct PulseReadout: View {
 
 private struct ChapterOverlay: View {
     let state: SessionState
-    private let starts: [Double] = [0, 30, 90, 180, 240, 300]
+    private let starts: [Double] = [0, 20, 55, 100, 145, 180]
 
     var body: some View {
         let e = state.elapsed
@@ -246,14 +246,15 @@ private struct ChapterOverlay: View {
                             Capsule().fill(.primary.opacity(0.6)).frame(width: g.size.width * p)
                         }
                     }
-                    .frame(width: CGFloat(starts[i + 1] - starts[i]) * 0.9, height: 2)
+                    .frame(width: CGFloat(starts[i + 1] - starts[i]) * 1.4, height: 2)
                 }
             }
             VStack(spacing: 6) {
                 Text(x.chapterTitle.uppercased())
                     .font(Type.label).tracking(2.2).opacity(0.55)
-                Text(x.chapterLine)
-                    .font(Type.display(22)).opacity(0.85)
+                if !x.chapterLine.isEmpty {
+                    Text(x.chapterLine).font(Type.display(22)).opacity(0.85)
+                }
             }
             .opacity(showTitle ? 1 : 0)
             .blur(radius: showTitle ? 0 : 10)
@@ -295,12 +296,13 @@ private struct BottomLines: View {
             if let result { return result.reason ?? "Rest two fingers on the trackpad to begin" }
             return "Start typing, or rest two fingers on the trackpad"
         case .calibrating:
-            return state.pulse.bpm == nil ? "Finding your pulse" : "Pulse found"
+            return ""
         case .breathing:
+            // No chatter (Kuba): only the one reward moment.
             if state.experience.coherenceRewardShown && state.experience.coherence > 0.5 {
                 return "Your heart is following your breath"
             }
-            return state.tuner.statusText
+            return ""
         case .closing, .summary:
             return ""
         }
