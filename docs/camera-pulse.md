@@ -136,10 +136,33 @@ smoothedBPM kept. Replay determinism: identical readings from identical samples.
 - Fixed ROI fractions instead of landmarks; motion is only a quality term, not compensated.
 - `bpmEffectiveTime` is exposed for tests/CalmScore alignment (calibrated lag ≈ 2.75 intervals).
 
+## Eye signals (docs/adaptive.md) — same capture pipeline, on-device
+
+- `VNDetectFaceLandmarksRequest` (orientation `.up`, `regionOfInterest = face box`) every ~3rd
+  frame (≈10 Hz) on the capture queue; EAR = vertical/horizontal extent ratio of the left/right
+  eye landmark point sets (`EyeMath.aspectRatio`, Soukupová & Čech 2016 equivalent), averaged over
+  both eyes. Each call is timed; if it exceeds the 8 ms budget the stride adaptively grows (3…12)
+  so frames are skipped rather than blocking — the pulse pipeline is untouched (late frames are
+  already discarded by `alwaysDiscardsLateVideoFrames`).
+- `EyeProcessor` (public, camera-free, thread-safe — replayable from the CSV `ear` column):
+  personal open-eye baseline = rolling 80th percentile of EAR over the last 20 s, computed only
+  from open-eye samples (≥50 % of current baseline) so it cannot collapse onto closed eyes;
+  `opennessNorm = clamp(EAR/baseline, 0, 1.2)`; blink = norm < 0.5 recovering within 0.05–0.8 s
+  (longer closures never re-arm as blinks); blinkRate/min and mean blinkDuration over the last 30 s;
+  PERCLOS = fraction of last 60 s with norm < 0.2; headMotion = EMA(τ=1 s) of roiMotion;
+  quality = face presence × landmark confidence × EAR freshness.
+- `CameraPulse` writes `state.eyes` on the main actor at ~5 Hz (throttled writes) and heartbeats
+  the processor from `tick`. `--dump-camera` CSV gained an `ear` column.
+- Tests (`EyeProcessorTests`, synthetic 10 Hz traces): EAR math (open 0.30 / closed 0.05 /
+  degenerate nil), 15/min blinking → rate 14–16, duration ≈0.2 s, PERCLOS 0; 3 s slow closures →
+  not blinks, PERCLOS ≈0.1; eyes shut 80 s → PERCLOS >0.95, blinkRate 0; face lost → quality → 0;
+  head-motion EMA; pulse pipeline still works alongside.
+
 ## References
 
 - Wang, W., den Brinker, A. C., Stuijk, S., de Haan, G. (2017). *Algorithmic Principles of Remote PPG.*
   IEEE Transactions on Biomedical Engineering, 64(9), 2165–2177. doi:10.1109/TBME.2016.2859317 — POS.
+- Soukupová, T., & Čech, J. (2016). Real-Time Eye Blink Detection using Facial Landmarks. — EAR.
 - de Haan, G., & Jeanne, V. (2013). Robust pulse rate from chrominance-based rPPG. (CHROM background.)
 - Stuijk, S. et al. (2014) — rPPG motion robustness survey.
 - Butterworth, S. (1930) — filter prototype; RBJ biquad cookbook (Audio EQ Cookbook, R. Bristow-Johnson).

@@ -17,7 +17,7 @@ final class RealCameraDumpTests: XCTestCase {
         for line in text.split(separator: "\n") {
             if line.hasPrefix("t,") { continue }
             let f = line.split(separator: ",", omittingEmptySubsequences: false)
-            if f.count == 6,
+            if f.count >= 6,
                let t = Double(f[0]), let r = Double(f[1]), let g = Double(f[2]),
                let b = Double(f[3]), let face = Int(f[4]), let m = Double(f[5]) {
                 out.append(CameraRawSample(t: t, r: r, g: g, b: b, faceFound: face == 1, roiMotion: m))
