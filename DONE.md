@@ -9,3 +9,4 @@
 - 11:40 Merged Mistral SoundEngine (11 tests), TrackpadSensor via vendored OMS (21 tests), Fusion/CalmScore/Tuner (30 tests). App builds and runs with them.
 - 11:50 Trackpad pulse proposal closed: the agent built it in under the timebox, and it only shows when quality is high, so it stays as is. Added 'My ideas (inbox)' and 'Kuba's proposals' to WORKING.md (AGENTS.md rule 8b).
 - 11:58 Merged Mistral CameraPulse (14 tests, synthetic error 1.25 bpm mean). Fixed Vision orientation (.up for Mac webcams). The app runs with all live modules.
+- 12:05 Inbox: colour states + intent idea turned into Kuba's proposals. Added INSPO.md + inspo/ for inspiration.

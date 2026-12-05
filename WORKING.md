@@ -12,11 +12,17 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Kuba's proposals
 
-- (none yet)
+- [ ] **Intent picker**: before the session, the start screen shows 3–4 suggestion chips at the top (Relax, Focus, Energise, …) plus a type box ("what do you need?"). The choice sets the session's colour family from `colorStates.json`. *How:* typed text → one of the 7 states, using Apple's on-device Foundation Models (guided generation, returns one state + a short reason), with alias keyword matching as an instant fallback. The tuner then tries 4 variations within that colour family. *Cost:* ~45 min. *Risk:* adds a step before "fingers down" (brief §4 said no modes/onboarding). Keep it one screen, optional, skippable by just resting fingers.
+  - **→** 
+- [ ] **Colour states as presets**: build the 4 tuner presets per state from your `colorStates.json` palettes (primary = sphere core, accent = rim/glow). Background colours stay black, because the sphere needs a dark room. *Cost:* ~15 min. *Risk:* none. Shown as design, never as a claim that colours change your state (evidence tier: weak).
+  - **→** 
 
 ## AI proposals
 
-- (none open)
+- [ ] **On-device model, not the Mistral API, for the type box**: Apple's local model is weak at open chat, but mapping a sentence to one of 7 states is easy for it. It keeps "nothing leaves your Mac" true and works offline at the demo. Mistral stays for building, not inside the app.
+  - **→** 
+- [ ] **Breathing stays slow for every intent**: Energise/Focus change colour and sound only, not to fast breathing. *Why:* the evidence (HRV biofeedback) is for slow breathing, and the RSA before/after only works at ~6/min. Energise could use a brighter sound and a 5 s in / 5 s out pattern at most.
+  - **→** 
 
 ## My notes
 
@@ -58,3 +64,4 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 - [Notes](NOTES.md)
 - [Agent rules](AGENTS.md)
 - [Brief](BRIEF.md)
+- [Inspiration](INSPO.md)

@@ -1,0 +1,88 @@
+{
+  "color_states": [
+    {
+      "state": "calm",
+      "aliases": ["relax", "down-regulate", "rest", "recovery"],
+      "arousal": "low",
+      "valence": "positive",
+      "colors": [
+        { "name": "Deep Navy", "hex": "#0D1B2A", "role": "primary" },
+        { "name": "Soft Sky Blue", "hex": "#4A6FA5", "role": "accent" },
+        { "name": "Muted Sage", "hex": "#6B7C6A", "role": "secondary" },
+        { "name": "Warm Off-White", "hex": "#F7F4EF", "role": "background" }
+      ]
+    },
+    {
+      "state": "focus",
+      "aliases": ["concentration", "clarity", "attention"],
+      "arousal": "medium-low",
+      "valence": "positive",
+      "colors": [
+        { "name": "Deep Indigo", "hex": "#1A237E", "role": "primary" },
+        { "name": "Muted Teal", "hex": "#00695C", "role": "accent" },
+        { "name": "Charcoal", "hex": "#1A1A1A", "role": "text" },
+        { "name": "Cool Off-White", "hex": "#F4F6F8", "role": "background" }
+      ]
+    },
+    {
+      "state": "energize",
+      "aliases": ["arousal", "activate", "up-regulate", "motivation"],
+      "arousal": "high",
+      "valence": "positive",
+      "colors": [
+        { "name": "Warm Amber", "hex": "#E6A23C", "role": "primary" },
+        { "name": "Terracotta", "hex": "#C65D3B", "role": "accent" },
+        { "name": "Soft Coral", "hex": "#E07A5F", "role": "secondary" },
+        { "name": "Deep Charcoal", "hex": "#121212", "role": "text" }
+      ]
+    },
+    {
+      "state": "balance",
+      "aliases": ["harmony", "equilibrium", "restore"],
+      "arousal": "medium",
+      "valence": "positive",
+      "colors": [
+        { "name": "Forest Green", "hex": "#1B5E20", "role": "primary" },
+        { "name": "Olive", "hex": "#5C6B4A", "role": "accent" },
+        { "name": "Sage", "hex": "#6B7C6A", "role": "secondary" },
+        { "name": "Warm Beige", "hex": "#E8E4DD", "role": "background" }
+      ]
+    },
+    {
+      "state": "contemplative",
+      "aliases": ["reflective", "introspective", "spiritual"],
+      "arousal": "low-medium",
+      "valence": "neutral-positive",
+      "colors": [
+        { "name": "Muted Purple", "hex": "#6A5A7A", "role": "primary" },
+        { "name": "Soft Lavender", "hex": "#A89BB0", "role": "accent" },
+        { "name": "Deep Indigo", "hex": "#1A237E", "role": "secondary" },
+        { "name": "Warm Off-White", "hex": "#F7F4EF", "role": "background" }
+      ]
+    },
+    {
+      "state": "grounding",
+      "aliases": ["earth", "stable", "present"],
+      "arousal": "low",
+      "valence": "neutral",
+      "colors": [
+        { "name": "Deep Brown", "hex": "#3E2723", "role": "primary" },
+        { "name": "Warm Beige", "hex": "#E8E4DD", "role": "background" },
+        { "name": "Olive", "hex": "#5C6B4A", "role": "accent" },
+        { "name": "Charcoal", "hex": "#1A1A1A", "role": "text" }
+      ]
+    },
+    {
+      "state": "joy",
+      "aliases": ["uplift", "lightness", "positive"],
+      "arousal": "medium-high",
+      "valence": "positive",
+      "colors": [
+        { "name": "Soft Gold", "hex": "#D4B896", "role": "primary" },
+        { "name": "Pale Yellow", "hex": "#F5E6C8", "role": "background" },
+        { "name": "Warm Amber", "hex": "#E6A23C", "role": "accent" },
+        { "name": "Terracotta", "hex": "#C65D3B", "role": "secondary" }
+      ]
+    }
+  ]
+}
