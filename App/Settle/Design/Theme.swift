@@ -27,14 +27,14 @@ struct Theme: Equatable {
     static func forIntent(_ intent: SessionIntent) -> Theme {
         switch intent {
         case .calm:          // inspo: cream field, blue gradient sphere
-            return Theme(isLight: true, base: hex(0xF2E9DC), blobA: hex(0xE6D7C3), blobB: hex(0xD6E0EA),
-                         blobC: hex(0xF8F2E9), ink: hex(0x1E2838), grain: 0.55, formCentre: hex(0x2B4A88), formEdge: hex(0x8FB2D8))
+            return Theme(isLight: true, base: hex(0xC9D3F2), blobA: hex(0x8FA8E8), blobB: hex(0xF3B6A0),
+                         blobC: hex(0xF7E3C8), ink: hex(0x1B2340), grain: 0.45, formCentre: hex(0x2B4A88), formEdge: hex(0x8FB2D8))
         case .focus:
             return Theme(isLight: false, base: hex(0x070A1C), blobA: hex(0x182066), blobB: hex(0x0B3A3A),
                          blobC: hex(0x10142E), ink: hex(0xE6EAF4), grain: 0.45, formCentre: hex(0x5FE0D2), formEdge: hex(0x1B2A8C))
         case .energize:      // JSON energize at full chroma: amber, terracotta, coral. Bold, awake.
-            return Theme(isLight: true, base: hex(0xF2A93B), blobA: hex(0xE8613F), blobB: hex(0xFFD15C),
-                         blobC: hex(0xD9472E), ink: hex(0x1F0D05), grain: 0.7, formCentre: hex(0xB02A14), formEdge: hex(0xFFF0C2))
+            return Theme(isLight: false, base: hex(0x8E5BA8), blobA: hex(0x5A4FA8), blobB: hex(0xE5533A),
+                         blobC: hex(0xF4A53A), ink: hex(0xFFF3EA), grain: 0.5, formCentre: hex(0xB02A14), formEdge: hex(0xFFF0C2))
         case .balance:       // inspo: grainy green-yellow field
             return Theme(isLight: true, base: hex(0xEAF1D6), blobA: hex(0x9FD58C), blobB: hex(0xD9E79A),
                          blobC: hex(0xBFE3B2), ink: hex(0x1C2A19), grain: 0.75, formCentre: hex(0x2F7D35), formEdge: hex(0xD7EDB0))
@@ -54,14 +54,14 @@ struct Theme: Equatable {
     static func goal(_ intent: SessionIntent) -> Theme {
         switch intent {
         case .calm:          // cool sky → soft dusk lavender
-            return Theme(isLight: true, base: hex(0xF0E6E4), blobA: hex(0xE7D3DD), blobB: hex(0xD5D8EE),
-                         blobC: hex(0xF6EEEA), ink: hex(0x22213A), grain: 0.5, formCentre: hex(0x4B4E8F), formEdge: hex(0xB9B3DE))
+            return Theme(isLight: true, base: hex(0xD6CCEB), blobA: hex(0x9C8FD6), blobB: hex(0xF1A9B8),
+                         blobC: hex(0xFBE6D8), ink: hex(0x22213A), grain: 0.45, formCentre: hex(0x4B4E8F), formEdge: hex(0xB9B3DE))
         case .focus:         // diffuse indigo → crisp teal
             return Theme(isLight: false, base: hex(0x050A12), blobA: hex(0x0B2F3A), blobB: hex(0x0E4D4F),
                          blobC: hex(0x0A1424), ink: hex(0xE4F4F2), grain: 0.35, formCentre: hex(0x9BF2E6), formEdge: hex(0x0F5C66))
         case .energize:      // amber → hot coral and yellow
-            return Theme(isLight: true, base: hex(0xFFC23D), blobA: hex(0xFF7A45), blobB: hex(0xFFE36E),
-                         blobC: hex(0xFF5A3C), ink: hex(0x240A02), grain: 0.75, formCentre: hex(0xC81E0F), formEdge: hex(0xFFF8D6))
+            return Theme(isLight: true, base: hex(0xB8C2F0), blobA: hex(0xE24A3B), blobB: hex(0xF08A4B),
+                         blobC: hex(0xF3C77A), ink: hex(0x1E0B0B), grain: 0.5, formCentre: hex(0xC81E0F), formEdge: hex(0xFFF8D6))
         case .balance:       // green → sage teal
             return Theme(isLight: true, base: hex(0xE4EEDF), blobA: hex(0xB4DDB9), blobB: hex(0xDCE8C2),
                          blobC: hex(0xA9D6C7), ink: hex(0x183026), grain: 0.6, formCentre: hex(0x2E6E5A), formEdge: hex(0xD3EBD9))

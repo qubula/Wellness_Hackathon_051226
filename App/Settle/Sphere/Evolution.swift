@@ -91,21 +91,22 @@ enum Journey {
         }
     }
 
+    // aurora = flame curtains, rays = liquid ribbons, tunnel = rings, otherwise soft mesh blobs.
     static func worlds(_ intent: SessionIntent) -> [Params] {
         switch intent {
-        case .energize, .joy:   // Spark → Fire → Sun
-            return [Params(psy: 0.8, warp: 0.7, kaleido: 0, ripple: 1.0, tunnel: 0, hueSpeed: 0.05, breathAmp: 1.2, stars: 0.6),
-                    Params(psy: 1.0, warp: 1.3, kaleido: 0, ripple: 0.6, tunnel: 0, hueSpeed: 0.07, breathAmp: 1.2, aurora: 0.7),
-                    Params(psy: 1.0, warp: 1.0, kaleido: 8, ripple: 0.8, tunnel: 0, hueSpeed: 0.06, breathAmp: 1.2, rays: 1.0)]
-        case .focus:            // Fog → Tunnel → Light
-            return [Params(psy: 0.6, warp: 0.5, kaleido: 0, ripple: 0.6, tunnel: 0, hueSpeed: 0.010, breathAmp: 0.9),
-                    Params(psy: 0.9, warp: 0.4, kaleido: 0, ripple: 0.5, tunnel: 1, hueSpeed: 0.015, breathAmp: 1.0),
-                    Params(psy: 0.9, warp: 0.3, kaleido: 4, ripple: 0.4, tunnel: 0, hueSpeed: 0.012, breathAmp: 1.0, rays: 1.0)]
-        default:                // Tide → Aurora → Stars
+        case .energize, .joy:   // Spark (bright blobs) → Fire (rising flames) → Sun (liquid ribbons)
+            return [Params(psy: 0.9, warp: 0.8, kaleido: 0, ripple: 0.8, tunnel: 0, hueSpeed: 0.05, breathAmp: 1.2),
+                    Params(psy: 1.0, warp: 0.9, kaleido: 0, ripple: 0.5, tunnel: 0, hueSpeed: 0.06, breathAmp: 1.2, aurora: 1.0),
+                    Params(psy: 1.0, warp: 1.0, kaleido: 0, ripple: 0.6, tunnel: 0, hueSpeed: 0.05, breathAmp: 1.2, rays: 1.0)]
+        case .focus:            // Fog (soft blobs) → Tunnel (rings) → Light (ribbons converging)
+            return [Params(psy: 0.8, warp: 0.5, kaleido: 0, ripple: 0.5, tunnel: 0, hueSpeed: 0.010, breathAmp: 0.9),
+                    Params(psy: 0.95, warp: 0.4, kaleido: 0, ripple: 0.3, tunnel: 1, hueSpeed: 0.012, breathAmp: 1.0),
+                    Params(psy: 0.95, warp: 0.6, kaleido: 0, ripple: 0.3, tunnel: 0, hueSpeed: 0.012, breathAmp: 1.0, rays: 1.0)]
+        default:                // Tide (soft blobs) → Aurora (curtains) → Stars (liquid ribbons + stars)
             let slow = intent == .grounding ? 0.7 : 1.0
-            return [Params(psy: 0.7, warp: 0.5 * slow, kaleido: 0, ripple: 1.0, tunnel: 0, hueSpeed: 0.010, breathAmp: 1.1),
-                    Params(psy: 0.9, warp: 0.8 * slow, kaleido: 0, ripple: 0.5, tunnel: 0, hueSpeed: 0.015, breathAmp: 1.0, aurora: 1.0, stars: 0.3),
-                    Params(psy: 0.95, warp: 0.6 * slow, kaleido: 6, ripple: 0.4, tunnel: 0, hueSpeed: 0.012, breathAmp: 1.0, aurora: 0.4, stars: 1.0)]
+            return [Params(psy: 0.85, warp: 0.6 * slow, kaleido: 0, ripple: 0.8, tunnel: 0, hueSpeed: 0.010, breathAmp: 1.1),
+                    Params(psy: 0.95, warp: 0.8 * slow, kaleido: 0, ripple: 0.4, tunnel: 0, hueSpeed: 0.012, breathAmp: 1.0, aurora: 1.0),
+                    Params(psy: 1.0, warp: 0.9 * slow, kaleido: 0, ripple: 0.3, tunnel: 0, hueSpeed: 0.010, breathAmp: 1.0, stars: 0.8, rays: 0.8)]
         }
     }
 
@@ -122,7 +123,7 @@ enum Journey {
         case .breathing, .closing:
             let w = state.world
             if w.finished || state.phase == .closing {
-                var land = ws[2]; land.psy = 0.3; land.warp *= 0.4; land.kaleido = 0; land.ripple = 0.5
+                var land = ws[2]; land.psy = 0.6; land.warp *= 0.4; land.kaleido = 0; land.ripple = 0.5
                 land.aurora *= 0.3; land.stars *= 0.5; land.rays *= 0.3
                 return Params.mix(ws[2], land, state.phase == .closing ? 1 : min(1, w.transition))
             }

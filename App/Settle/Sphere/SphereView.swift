@@ -65,12 +65,22 @@ struct SphereView: View {
                         .float(Float(journey.breathAmp)),
                         .float(Float(journey.aurora)),
                         .float(Float(journey.stars)),
-                        .float(Float(journey.rays))
+                        .float(Float(journey.rays)),
+                        .float(Float(Self.formVisibility(state)))
                     ))
             }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
+    }
+
+    /// The small forms only appear at rest (idle); in a session the whole screen is the experience.
+    static func formVisibility(_ state: SessionState) -> Double {
+        switch state.phase {
+        case .idle, .summary: return 1
+        case .calibrating: return 1 - smoothstep(2, 9, state.elapsed)
+        case .breathing, .closing: return 0
+        }
     }
 
     /// Overall brightness by session phase. Continuous in time so there are no jumps.
