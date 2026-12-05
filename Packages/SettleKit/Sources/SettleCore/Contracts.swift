@@ -108,9 +108,16 @@ public struct SessionSummary: Codable, Sendable, Equatable {
     /// C7: optional 1–5 self-rating.
     public var tensionBefore: Int?
     public var tensionAfter: Int?
+    /// Breath cycles elapsed during breathing (docs/experience.md §2: shown for fast programs).
+    public var breathsTaken: Int
+    /// Highest instantaneous HR (bpm) during breathing.
+    public var peakBPM: Double
+    /// False for programs that don't measure RSA (Energise) — summary shows HR instead.
+    public var measuredRSA: Bool
 
     public init(startBPM: Double = 0, endBPM: Double = 0, startRSA: Double = 0, endRSA: Double = 0,
-                duration: TimeInterval = 0, tensionBefore: Int? = nil, tensionAfter: Int? = nil) {
+                duration: TimeInterval = 0, tensionBefore: Int? = nil, tensionAfter: Int? = nil,
+                breathsTaken: Int = 0, peakBPM: Double = 0, measuredRSA: Bool = true) {
         self.startBPM = startBPM
         self.endBPM = endBPM
         self.startRSA = startRSA
@@ -118,6 +125,9 @@ public struct SessionSummary: Codable, Sendable, Equatable {
         self.duration = duration
         self.tensionBefore = tensionBefore
         self.tensionAfter = tensionAfter
+        self.breathsTaken = breathsTaken
+        self.peakBPM = peakBPM
+        self.measuredRSA = measuredRSA
     }
 }
 

@@ -96,17 +96,28 @@ public enum CalmScore {
     ///
     ///     score = rsaAmplitude + slopeBonusWeight * max(0, -(hrSlope - sessionTrend))
     ///
-    /// `hrSlope` and `sessionTrend` are in bpm/min. Returns nil when RSA is unavailable
-    /// (the caller marks the trial unscored). Formula + reasoning: docs/calm-score.md.
+    /// `hrSlope` and `sessionTrend` are in bpm/min. `cycleOrigin` = when breathing started (breath
+    /// cycles are aligned to it; the default 0 is equivalent only while the period divides it,
+    /// e.g. a fixed 10 s period with breathing starting at 30 s).
+    /// Returns nil when RSA is unavailable (the caller marks the trial unscored).
+    /// Formula + reasoning: docs/calm-score.md.
     public static func trialScore(beatTimes: [TimeInterval], from: TimeInterval, to: TimeInterval,
                                   sessionTrend: Double) -> Double? {
-        trialScore(beatTimes: beatTimes, from: from, to: to,
-                   breathPeriod: defaultBreathPeriod, sessionTrend: sessionTrend)
+        trialScore(beatTimes: beatTimes, from: from, to: to, breathPeriod: defaultBreathPeriod,
+                   cycleOrigin: 0, sessionTrend: sessionTrend)
     }
 
     public static func trialScore(beatTimes: [TimeInterval], from: TimeInterval, to: TimeInterval,
                                   breathPeriod: Double, sessionTrend: Double) -> Double? {
-        guard let rsa = rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod, from: from, to: to) else {
+        trialScore(beatTimes: beatTimes, from: from, to: to, breathPeriod: breathPeriod,
+                   cycleOrigin: 0, sessionTrend: sessionTrend)
+    }
+
+    public static func trialScore(beatTimes: [TimeInterval], from: TimeInterval, to: TimeInterval,
+                                  breathPeriod: Double, cycleOrigin: TimeInterval,
+                                  sessionTrend: Double) -> Double? {
+        guard let rsa = rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod,
+                                     cycleOrigin: cycleOrigin, from: from, to: to) else {
             return nil
         }
         let slope = hrSlope(beatTimes: beatTimes, from: from, to: to) ?? 0
@@ -117,25 +128,38 @@ public enum CalmScore {
     // MARK: - Session summary (before/after, C6)
 
     /// Before/after numbers for the closing screen: start values from the first ~60 s of
-    /// breathing, end values from the last ~60 s before breathing ends.
+    /// breathing, end values from the last ~60 s before breathing ends. Also fills the experience
+    /// fields: `breathsTaken` (defaults to breath cycles elapsed in the breathing window),
+    /// `peakBPM` (max instantaneous HR while breathing) and `measuredRSA`.
     public static func sessionSummary(beatTimes: [TimeInterval],
                                       breathingStart: TimeInterval = SessionTimeline.calibrateEnd,
                                       breathingEnd: TimeInterval = SessionTimeline.breatheEnd,
                                       duration: TimeInterval,
                                       breathPeriod: Double = defaultBreathPeriod,
+                                      breathCycleOrigin: TimeInterval = SessionTimeline.calibrateEnd,
+                                      breathsTaken: Int? = nil,
+                                      measuredRSA: Bool = true,
                                       tensionBefore: Int? = nil,
                                       tensionAfter: Int? = nil) -> SessionSummary {
         let window: TimeInterval = 60
         let s0 = breathingStart, s1 = breathingStart + window
         let e0 = breathingEnd - window, e1 = breathingEnd
+        let breathingSamples = instantaneousHR(beatTimes: beatTimes, from: s0, to: e1)
+        let peak = breathingSamples.reduce(0) { max($0, $1.bpm) }
+        let breaths = breathsTaken ?? Int((breathingEnd - breathingStart) / max(breathPeriod, 0.1))
         return SessionSummary(
             startBPM: meanBPM(beatTimes: beatTimes, from: s0, to: s1) ?? 0,
             endBPM: meanBPM(beatTimes: beatTimes, from: e0, to: e1) ?? 0,
-            startRSA: rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod, from: s0, to: s1) ?? 0,
-            endRSA: rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod, from: e0, to: e1) ?? 0,
+            startRSA: rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod,
+                                   cycleOrigin: breathCycleOrigin, from: s0, to: s1) ?? 0,
+            endRSA: rsaAmplitude(beatTimes: beatTimes, breathPeriod: breathPeriod,
+                                 cycleOrigin: breathCycleOrigin, from: e0, to: e1) ?? 0,
             duration: duration,
             tensionBefore: tensionBefore,
-            tensionAfter: tensionAfter
+            tensionAfter: tensionAfter,
+            breathsTaken: breaths,
+            peakBPM: peak,
+            measuredRSA: measuredRSA
         )
     }
 }

@@ -158,12 +158,20 @@ public final class Tuner: SessionModule {
         let to = Self.breathingStart + Double(index + 1) * Self.trialDuration
         let usableFrac = accTicks > 0 ? Double(accUsable) / Double(accTicks) : 0
         var score = Double.nan
-        // DECISION: a trial whose pulse was mostly unusable is marked unscored (NaN) and can never win.
-        if usableFrac >= Self.minUsableFraction {
+        // DECISION: Programs.swift is not merged yet — gate on the intent directly. When
+        // SessionProgram.forIntent(state.intent).measuresRSA exists, use that instead.
+        // Energise doesn't measure RSA: trials still rotate for visual variety, but are never
+        // scored and never persisted.
+        let measuresRSA = state.intent != .energize
+        // DECISION: breath period is per-program now (not fixed 10 s): use the live period at
+        // scoring time, cycles aligned to breathing start (30 s).
+        if measuresRSA, usableFrac >= Self.minUsableFraction {
+            let period = 60.0 / max(state.breath.breathsPerMinute, 0.1)
             // C2: detrend against the session's own HR trend so far (HR falls naturally over 5 min).
             let trend = CalmScore.hrSlope(beatTimes: state.pulse.beatTimes,
                                           from: Self.breathingStart, to: state.elapsed) ?? 0
             score = CalmScore.trialScore(beatTimes: state.pulse.beatTimes, from: from, to: to,
+                                         breathPeriod: period, cycleOrigin: Self.breathingStart,
                                          sessionTrend: trend) ?? .nan
         }
         trialScores[preset] = score
@@ -192,9 +200,17 @@ public final class Tuner: SessionModule {
         let firstScore = trialScores[firstPreset] ?? .nan
         let bestScore = trialScores[best] ?? .nan
         let improved = !bestScore.isNaN && !firstScore.isNaN && bestScore > firstScore
+        // DECISION: Energise doesn't measure RSA, so there is nothing to keep — no "keeping this…"
+        // claim; the status line goes quiet (or stays "trying a variation…" during trials).
+        let measuresRSA = state.intent != .energize
+        let text: String
+        if !measuresRSA {
+            text = ""
+        } else {
+            text = improved ? Self.keepingSettlingText : Self.keepingPlainText
+        }
         switchTo(preset: best, state: state)
         if state.tuner.status != .keeping { state.tuner.status = .keeping }
-        let text = improved ? Self.keepingSettlingText : Self.keepingPlainText
         if state.tuner.statusText != text { state.tuner.statusText = text }
     }
 
