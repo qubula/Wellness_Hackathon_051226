@@ -2,16 +2,27 @@ import Foundation
 import SettleCore
 
 /// P4: owns the 5-minute timeline and `SessionPhase`, and drives every module's tick.
-/// Owner: Claude Code.
+/// Also writes the experience arc (docs/experience.md): chapters, cues, breath steps,
+/// smoothed intensity. Owner: Claude Code.
 @MainActor
 public final class SessionController {
     public let state: SessionState
     public let clock: SwitchableClock
-    public var pacer = BreathPacer()
+    public var pacer: BreathPacer
     public private(set) var modules: [SessionModule] = []
+
+    /// The program the current/next session runs. Default: Calm.
+    public var program: SessionProgram {
+        didSet { pacer = BreathPacer(program: program) }
+    }
 
     private var timer: Timer?
     private var sessionStart: TimeInterval?
+    private var lastStep: BreathStep?
+    private var stepCounter = 0
+    private var smoothedIntensity: Double = 0.5
+    private var lastTickNow: TimeInterval?
+    private var breatheNormallyShown = false
 
     /// Called once when the session reaches `.summary`. The app fills in SessionSummary numbers.
     public var onFinish: ((SessionState) -> Void)?
@@ -19,6 +30,8 @@ public final class SessionController {
     public init(state: SessionState, clock: SwitchableClock = SwitchableClock()) {
         self.state = state
         self.clock = clock
+        self.program = .forIntent(.calm)
+        self.pacer = BreathPacer(program: .forIntent(.calm))
     }
 
     public func add(_ module: SessionModule) {
@@ -44,11 +57,28 @@ public final class SessionController {
     // MARK: - Flow
 
     public func startSession() {
+        startSession(program: program)
+    }
+
+    /// Start a session with a specific program (the app picks it from the intent).
+    public func startSession(program: SessionProgram) {
         guard state.phase == .idle || state.phase == .summary else { return }
+        self.program = program
+        pacer = BreathPacer(program: program)
         sessionStart = clock.now
         state.summary = nil
         state.tapTimes = []
         state.phase = .calibrating
+        lastStep = nil
+        stepCounter = 0
+        lastTickNow = nil
+        breatheNormallyShown = false
+        smoothedIntensity = targetIntensity(chapterIndex: 0)
+        // Fresh experience state: coherence/coherenceRewardShown back to 0/false.
+        var e = ExperienceState()
+        e.visualEnergy = program.visualEnergy
+        e.intensity = smoothedIntensity
+        state.experience = e
     }
 
     /// Back to the quiet start screen.
@@ -57,6 +87,15 @@ public final class SessionController {
         state.phase = .idle
         state.elapsed = 0
         state.breath = BreathState()
+        lastStep = nil
+        stepCounter = 0
+        lastTickNow = nil
+        breatheNormallyShown = false
+        smoothedIntensity = targetIntensity(chapterIndex: 0)
+        var e = ExperienceState()
+        e.visualEnergy = program.visualEnergy
+        e.intensity = smoothedIntensity
+        state.experience = e
     }
 
     /// Demo helper: jump forward in the session (e.g. skip calibration).
@@ -65,7 +104,7 @@ public final class SessionController {
         sessionStart = start - (elapsed - state.elapsed)
     }
 
-    private func tick() {
+    func tick() {
         let now = clock.now
         state.now = now
 
@@ -87,15 +126,86 @@ public final class SessionController {
                 }
             }
             // DECISION (Claude Code, audit): breathe from second 0. A 30 s still sphere while
-            // calibrating read as "broken". 30 s is a whole number of 10 s cycles, so the phase at
-            // 30 s is identical to before and CalmScore's cycle alignment still holds.
+            // calibrating read as "broken". The pacer tracks cycle starts itself, so the phase
+            // at 30 s is 0 whatever the chapter-0 period is.
             if newPhase != .summary {
+                let info = pacer.stepInfo(at: elapsed)
                 var b = pacer.state(at: elapsed)
-                b.cycle = Int((elapsed - SessionTimeline.calibrateEnd) / pacer.period)
+                // `cycle` keeps its meaning for CalmScore/Tuner: cycles since breathing
+                // (30 s) started — may be ≤ 0 during calibration.
+                b.cycle = pacer.cycleIndex(at: elapsed) - pacer.cycleIndex(at: SessionTimeline.calibrateEnd)
                 state.breath = b
+                updateExperience(elapsed: elapsed, breathCycle: b.cycle, info: info, now: now)
             }
         }
 
+        lastTickNow = now
         for m in modules { m.tick(state: state) }
+    }
+
+    // MARK: - Experience arc (docs/experience.md)
+
+    private func targetIntensity(chapterIndex: Int) -> Double {
+        let ch = program.chapters[min(max(chapterIndex, 0), program.chapters.count - 1)]
+        return ch.intensity * (0.4 + 0.6 * program.visualEnergy)
+    }
+
+    private func chapterEnd(_ idx: Int) -> TimeInterval {
+        if idx + 1 < program.chapters.count { return program.chapters[idx + 1].start }
+        return SessionTimeline.closeEnd
+    }
+
+    private func updateExperience(elapsed: TimeInterval, breathCycle: Int,
+                                  info: BreathPacer.StepInfo, now: TimeInterval) {
+        let chapterIdx = program.chapterIndex(at: elapsed)
+        let ch = program.chapters[chapterIdx]
+        var e = state.experience
+        e.chapter = chapterIdx
+        e.chapterTitle = ch.title
+        e.chapterLine = ch.line
+        e.chapterElapsed = elapsed - ch.start
+        e.step = info.step
+        e.stepProgress = info.progress
+        if info.step != lastStep {
+            stepCounter += 1
+            lastStep = info.step
+        }
+        e.stepCounter = stepCounter
+        e.cue = cue(chapter: ch, chapterIdx: chapterIdx, step: info.step,
+                    breathCycle: breathCycle, elapsed: elapsed)
+        // Intensity smoothed over ~3 s (exponential, τ = 3 s).
+        let dt = max(0, min(1, now - (lastTickNow ?? now)))
+        smoothedIntensity += (targetIntensity(chapterIndex: chapterIdx) - smoothedIntensity)
+            * (1 - exp(-dt / 3.0))
+        e.intensity = smoothedIntensity
+        e.visualEnergy = program.visualEnergy
+        state.experience = e
+    }
+
+    private func cue(chapter ch: ProgramChapter, chapterIdx: Int, step: BreathStep,
+                     breathCycle: Int, elapsed: TimeInterval) -> String {
+        // Energise power rounds: count the remaining breaths in the chapter instead of words.
+        if ch.countdown {
+            let remaining = max(1, Int(ceil((chapterEnd(chapterIdx) - elapsed) / ch.pattern.period)))
+            return String(remaining)
+        }
+        // Last chapter of Energise: "Breathe normally" once, then nothing.
+        if program.intent == .energize && chapterIdx == program.chapters.count - 1 {
+            if !breatheNormallyShown {
+                breatheNormallyShown = true
+                return "Breathe normally"
+            }
+            return ""
+        }
+        // DECISION: after 2 min the word cues thin out to every 3rd breath (the sphere carries
+        // the rhythm). Countdown chapters always show their number — the count IS the cue.
+        if elapsed > 120, breathCycle % 3 != 0 { return "" }
+        switch step {
+        case .inhale: return "Breathe in"
+        case .topUp: return "In again"
+        case .holdIn: return "Hold"
+        case .exhale: return "Breathe out"
+        case .holdOut: return "Rest"
+        }
     }
 }

@@ -20,6 +20,7 @@ final class AppModel {
     @ObservationIgnored let trackpad = TrackpadSensor()
     @ObservationIgnored let camera = CameraPulse()
     @ObservationIgnored let fusion = SignalFusion()
+    @ObservationIgnored let coherence = CoherenceMeter()
     @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
@@ -34,6 +35,7 @@ final class AppModel {
         controller.add(trackpad)
         controller.add(camera)
         controller.add(fusion)
+        controller.add(coherence)
         controller.add(beatLog)
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
@@ -52,14 +54,14 @@ final class AppModel {
         controller.onFinish = { [beatLog] state in
             state.summary = AppModel.makeSummary(state, beatLog: beatLog)
         }
-        controller.boot()
+        if !SnapshotRunner.isActive { controller.boot() }   // snapshots: no sensors, no sound
         // Launch with `--test-panel` to open the test panel immediately.
         if CommandLine.arguments.contains("--test-panel") { state.debugVisible = true }
         if CommandLine.arguments.contains("--auto-start") { start() }
     }
 
     func start() {
-        controller.startSession()
+        controller.startSession(program: SessionProgram.forIntent(state.intent))
     }
 
     /// Intent picker: apply an intent immediately — swap the preset set (with a ~2 s crossfade

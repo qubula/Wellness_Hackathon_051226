@@ -49,3 +49,9 @@ Evidence notes: slow breathing (Relax/Balance/Reflect/Ground) = HRV biofeedback.
 ## 5. Motion rules
 
 Tempo is per program (`visualEnergy`). Calm programs move like water, Energise moves like a heartbeat. Still never flash: max 3 brightness changes per second, and motion is OK.
+
+## 6. Programs implementation note (SettleSession, 13:07)
+
+- `SessionProgram.forIntent(_:)` in `SettleCore/Programs.swift` builds all 7 programs: 5 chapters at 0/30/90/180/240 s, intensities 0.5/0.8/1.0/1.1/0.5, patterns per the §2 table (chapter 0 repeats the gentle chapter-1 rhythm), `countdown` on Energise chapters 2–3 only, `measuresRSA` false only for Energise.
+- `BreathPacer` now walks any `BreathPattern` with cosine easing (sigh inhale eases 0→0.8, topUp 0.8→1). Cycle starts are tracked exactly, so a chapter's pattern only takes effect at the end of the running cycle (phase 0 there) — no phase jumps at 0/30/90/180/240 s.
+- `SessionController.startSession(program:)` (app passes `forIntent(state.intent)`); each tick writes `state.breath` (`cycle` still = cycles since the 30 s breathing mark) and `state.experience` (chapter/title/line/elapsed, step/progress/stepCounter, cue with 3rd-breath thinning after 120 s and Energise countdown/"Breathe normally", intensity = chapter × (0.4 + 0.6·visualEnergy) smoothed τ≈3 s, visualEnergy).
