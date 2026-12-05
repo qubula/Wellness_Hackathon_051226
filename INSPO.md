@@ -24,4 +24,4 @@ Drop anything here: links, screenshots (put image files in `inspo/` and link the
 
 ## Colour
 
-- [colorStates.json](colorStates.json): Kuba's colour states (calm, focus, energize, balance, contemplative, grounding, joy)
+- [color-states.json](inspo/color-states.json): Kuba's colour states (calm, focus, energize, balance, contemplative, grounding, joy)

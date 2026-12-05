@@ -4,7 +4,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## My ideas (inbox)
 
-- @colorStates.json i added these colours and their effects - take a look might be useful as we want to allow the user to select or type what they need like relax, focus, energise etc. it should propose options at the top but also allow (type box ) to just type, we can use a mistral api or the mac local models (but i heard that they are quite shit). Also give me a file that i can add inspo into. 
+- 
 
 ## Decisions needed
 
@@ -12,9 +12,9 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Kuba's proposals
 
-- [ ] **Intent picker**: before the session, the start screen shows 3–4 suggestion chips at the top (Relax, Focus, Energise, …) plus a type box ("what do you need?"). The choice sets the session's colour family from `colorStates.json`. *How:* typed text → one of the 7 states, using Apple's on-device Foundation Models (guided generation, returns one state + a short reason), with alias keyword matching as an instant fallback. The tuner then tries 4 variations within that colour family. *Cost:* ~45 min. *Risk:* adds a step before "fingers down" (brief §4 said no modes/onboarding). Keep it one screen, optional, skippable by just resting fingers.
+- [ ] **Intent picker**: before the session, the start screen shows 3–4 suggestion chips at the top (Relax, Focus, Energise, …) plus a type box ("what do you need?"). The choice sets the session's colour family from `inspo/color-states.json`. *How:* typed text → one of the 7 states, using Apple's on-device Foundation Models (guided generation, returns one state + a short reason), with alias keyword matching as an instant fallback. The tuner then tries 4 variations within that colour family. *Cost:* ~45 min. *Risk:* adds a step before "fingers down" (brief §4 said no modes/onboarding). Keep it one screen, optional, skippable by just resting fingers.
   - **→** 
-- [ ] **Colour states as presets**: build the 4 tuner presets per state from your `colorStates.json` palettes (primary = sphere core, accent = rim/glow). Background colours stay black, because the sphere needs a dark room. *Cost:* ~15 min. *Risk:* none. Shown as design, never as a claim that colours change your state (evidence tier: weak).
+- [ ] **Colour states as presets**: build the 4 tuner presets per state from your `inspo/color-states.json` palettes (primary = sphere core, accent = rim/glow). Background colours stay black, because the sphere needs a dark room. *Cost:* ~15 min. *Risk:* none. Shown as design, never as a claim that colours change your state (evidence tier: weak).
   - **→** 
 
 ## AI proposals
