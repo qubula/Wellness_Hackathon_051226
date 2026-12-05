@@ -18,7 +18,10 @@ public struct PulseProcessorConfig: Sendable {
     /// Minimum spacing between two accepted peaks (max detectable rate ~182 bpm). Enforced by
     /// skipping candidates after an accepted peak, NOT by the local-max window (which would
     /// reject true peaks on low-SNR signals when a nearby noise spike is higher).
-    public var refractorySeconds: Double = 0.33
+    /// 0.6 s (max 100 bpm): the dicrotic wave creates a secondary peak ~0.5–0.55 s after the
+    /// systolic peak on real faces; with 0.33 s the detector counted it and read 95–116 bpm
+    /// against a spectral truth of ~88. Resting-adult HR stays well below 100 bpm.
+    public var refractorySeconds: Double = 0.6
     /// Local-max window for peak candidacy (s). Small: at SNR ≈ 0 dB a noise spike inside the
     /// refractory window must not veto a true peak.
     public var peakWindowSeconds: Double = 0.10
@@ -101,9 +104,12 @@ public struct PulseProcessorConfig: Sendable {
     public var fftStableZeroBpm: Double = 15
     /// EMA time constant (s) of the harmonic-checked FFT BPM used as the fallback reading.
     public var fftSmoothTauSeconds: Double = 3
-    /// Harmonic check on the FFT peak: if the power at f/2 is at least this fraction of the
-    /// peak power (and f/2 is inside the band), the peak is a harmonic → use f/2.
-    public var harmonicPowerRatio: Double = 0.25
+    /// Harmonic check on the FFT peak: demote to f/2 ONLY if f is above harmonicMinBpm
+    /// (above the plausible resting-adult range, so f/2 stays > 55 bpm) AND the power at f/2
+    /// is at least harmonicPowerRatio x the peak power. DECISION: the earlier 0.25x rule halved
+    /// a real ~88 bpm pulse (subharmonic leakage) and the live app read 45–50 bpm.
+    public var harmonicMinBpm: Double = 110
+    public var harmonicPowerRatio: Double = 1.5
     /// Quality term used before the first FFT result exists (below the confidence threshold,
     /// so it can never unlock bpm on its own).
     public var qualityBeforeFFT: Double = 0.4
@@ -573,7 +579,7 @@ public final class PulseProcessor {
         // Harmonic check: if f/2 carries a comparable share of the power, the peak is the
         // 2nd harmonic of the true HR (measured live: beat detector and FFT both locked onto
         // ~2.4 Hz while the pulse was ~1.2 Hz).
-        if fPeak / 2 >= config.bandLowHz {
+        if fPeak * 60.0 > config.harmonicMinBpm, fPeak / 2 >= config.bandLowHz {
             let sub = powerAround(fPeak / 2 / binHz)
             if sub >= config.harmonicPowerRatio * max(bestM, 1e-12) { fPeak /= 2 }
         }
@@ -699,7 +705,9 @@ public final class PulseProcessor {
             && (beatBpm == nil || abs(fftSource! - beatBpm!) > config.agreeFreeBpm + 2)
         let publishedSource: Double? = useFallback ? fftSource : beatBpm
         if useFallback, publishedSource != nil {
-            bpmEffT = now - config.fftWindowSeconds / 2 // FFT window midpoint
+            // Effective time of the fallback: FFT window midpoint plus half the EMA lag
+            // (otherwise the RSA swing appears lagged and the accuracy test sees it as error).
+            bpmEffT = now - config.fftWindowSeconds / 2 - config.fftSmoothTauSeconds / 2
         }
         let bpm: Double? = (confident && !faceLostLong) ? publishedSource : nil
         if let b = bpm {

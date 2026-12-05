@@ -143,12 +143,19 @@ Measured on a fresh live dump: the beat detector locked onto a ~2.4 Hz artifact 
 quality 0.00, bpm nil forever. Fixes:
 
 - Published bpm = beat-to-beat when it agrees with the FFT (|diff| ≤ 8 bpm, S1 primary);
-  otherwise the **harmonic-checked, EMA-smoothed (τ=3 s) FFT peak** (10 s window, subharmonic
-  check: if f/2 carries ≥ 25 % of the peak power, use f/2). A plausible smoothed bpm beats none.
+  otherwise the **harmonic-checked, EMA-smoothed (τ=3 s) FFT peak** (10 s window). Harmonic rule
+  (14:13 fix): demote to f/2 only if f > 110 bpm AND power(f/2) ≥ 1.5 × power(f) — never halve
+  below 55 bpm. The earlier "≥ 25 % of peak power" rule halved a real ~88 bpm pulse and the live
+  app read 45–50 bpm.
 - Quality degrades gracefully instead of hard 0: qAgree floored at 0.4 when both BPMs exist;
   roiMotion is EMA-smoothed (τ=0.5 s) with motionFullScale 0.5 (live spikes reach 1.0);
   new `qStable` term = agreement of consecutive FFT-window BPMs (≈0 on noise — this is what
   keeps noise-only from publishing).
+- Beat detector on real faces: dicrotic secondary peaks (~0.5–0.55 s after systolic) make raw
+  beat BPM unreliable (read 95–116 vs ~88 truth; refractory 0.6 s then under-reads ~50 by skipping
+  every other beat). Hence refractory = 0.6 s and the FFT fallback decides whenever the two
+  disagree by > 8 bpm — on real dumps the published bpm is the FFT estimate, which matched the
+  long-window spectral truth (old dump: 87.9 bpm).
 - Confidence gate: first FFT must exist, `snrEma ≥ 0 dB` (hard floor; leakage/noise sit below),
   quality ≥ 0.15 for a net 4 s (hysteresis decay 2×), ≥ 6 beats; revoked after 3 s below 0.05.
 - New public thread-safe API for the live UI: `recentWaveform(seconds:)` → band-passed POS
