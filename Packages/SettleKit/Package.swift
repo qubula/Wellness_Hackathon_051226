@@ -15,6 +15,11 @@ let package = Package(
             "SettleFusion", "SettleCalm", "SettleTuner", "SettleRecording",
         ]),
     ],
+    dependencies: [
+        // DECISION: OpenMultitouchSupport 4.0.0 (MIT, the library TrackWeight uses) streams raw
+        // multitouch frames from the private MultitouchSupport.framework. App Sandbox must be OFF.
+        .package(path: "../Vendor/OpenMultitouchSupport"),
+    ],
     targets: [
         // Shared contracts, state, clock, presets. Owner: Claude Code.
         .target(name: "SettleCore", swiftSettings: swift5),
@@ -25,7 +30,7 @@ let package = Package(
         // CameraPulse. Owner: Mistral.
         .target(name: "SettleCamera", dependencies: ["SettleCore"], swiftSettings: swift5),
         // TrackpadSensor. Owner: Mistral.
-        .target(name: "SettleTrackpad", dependencies: ["SettleCore"], swiftSettings: swift5),
+        .target(name: "SettleTrackpad", dependencies: ["SettleCore", "OpenMultitouchSupport"], swiftSettings: swift5),
         // SignalFusion. Owner: Mistral.
         .target(name: "SettleFusion", dependencies: ["SettleCore"], swiftSettings: swift5),
         // CalmScore. Owner: Mistral.
