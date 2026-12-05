@@ -23,7 +23,7 @@ struct SettleApp: App {
                 Button("Back to Start") { model.reset() }
                     .keyboardShortcut(.escape, modifiers: [])
                 Divider()
-                Button("Toggle Debug Overlay") { model.state.debugVisible.toggle() }
+                Button("Test Panel") { model.state.debugVisible.toggle() }
                     .keyboardShortcut("d", modifiers: [.command, .option])
                 Button("Toggle Replay") { model.toggleReplay() }
                     .keyboardShortcut("r", modifiers: [.command, .option])

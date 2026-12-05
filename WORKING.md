@@ -4,7 +4,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## My ideas (inbox)
 
-- 
+-
 
 ## Decisions needed
 
@@ -13,16 +13,16 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 ## Kuba's proposals
 
 - [ ] **Intent picker**: before the session, the start screen shows 3–4 suggestion chips at the top (Relax, Focus, Energise, …) plus a type box ("what do you need?"). The choice sets the session's colour family from `inspo/color-states.json`. *How:* typed text → one of the 7 states, using Apple's on-device Foundation Models (guided generation, returns one state + a short reason), with alias keyword matching as an instant fallback. The tuner then tries 4 variations within that colour family. *Cost:* ~45 min. *Risk:* adds a step before "fingers down" (brief §4 said no modes/onboarding). Keep it one screen, optional, skippable by just resting fingers.
-  - **→** 
+  - **→**
 - [ ] **Colour states as presets**: build the 4 tuner presets per state from your `inspo/color-states.json` palettes (primary = sphere core, accent = rim/glow). Background colours stay black, because the sphere needs a dark room. *Cost:* ~15 min. *Risk:* none. Shown as design, never as a claim that colours change your state (evidence tier: weak).
-  - **→** 
+  - **→**
 
 ## AI proposals
 
 - [ ] **On-device model, not the Mistral API, for the type box**: Apple's local model is weak at open chat, but mapping a sentence to one of 7 states is easy for it. It keeps "nothing leaves your Mac" true and works offline at the demo. Mistral stays for building, not inside the app.
-  - **→** 
+  - **→**
 - [ ] **Breathing stays slow for every intent**: Energise/Focus change colour and sound only, not to fast breathing. *Why:* the evidence (HRV biofeedback) is for slow breathing, and the RSA before/after only works at ~6/min. Energise could use a brighter sound and a 5 s in / 5 s out pattern at most.
-  - **→** 
+  - **→**
 
 ## My notes
 
@@ -32,7 +32,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Focus
 
-- M2 check: the app now has the camera pulse. Kuba: allow camera access, sit facing the screen in even light, rest two fingers on the trackpad, open ⌥⌘D and tap Space on each felt beat. Report camera bpm vs tap bpm, and how the sound feels.
+- M2 check: open the test panel (⌥⌘D). Left: green/yellow/red check for every part. Right: camera bpm vs your taps (Space on each felt beat, C clears), with a match verdict and a 30 s heart-rate chart. Report what it shows and how the sound feels.
 - All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
 - Kuba gathers UI inspiration. Final sphere and UI look waits for it.
 

@@ -4,6 +4,7 @@ import SettleCore
 /// Session screens (brief §3). Owner: Claude Code.
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @FocusState private var focused: Bool
 
     var body: some View {
         let state = model.state
@@ -30,19 +31,27 @@ struct ContentView: View {
             }
 
             if state.debugVisible {
-                DebugOverlay(state: state)
+                DebugOverlay(state: state, health: model.health)
             }
         }
         .animation(.easeInOut(duration: 1.6), value: state.phase)
         .contentShape(Rectangle())
         .onTapGesture {
+            focused = true
             if state.phase == .idle { model.start() }
         }
         .focusable()
+        .focused($focused)
         .focusEffectDisabled()
+        .onAppear { focused = true }
         .onKeyPress(.space) {
             guard state.debugVisible else { return .ignored }
             model.tapBeat()
+            return .handled
+        }
+        .onKeyPress("c") {
+            guard state.debugVisible else { return .ignored }
+            model.clearTaps()
             return .handled
         }
     }

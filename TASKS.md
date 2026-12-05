@@ -13,6 +13,6 @@ Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents ru
 | `TrackpadSensor` (pulse timeboxed 45 min) | `SettleTrackpad` | Mistral (trackpad agent) | done (pressure scale to check live) | M3 |
 | `SignalFusion`, `CalmScore`, `Tuner` | `SettleFusion`, `SettleCalm`, `SettleTuner` | Mistral (logic agent) | done | M3–M4 |
 | `SessionRecorder` + `ReplayMode` | `SettleRecording` | Mistral (recorder agent) | done, wired | M2–M7 |
-| `DebugOverlay` + tap-along reference (Space = beat) | `App/Settle/Debug` | Mistral (next wave) | todo | M2 |
+| Test panel (`DebugOverlay`, `HealthMonitor`) + tap-along | `App/Settle/Debug` | Claude Code | done | M2 |
 | Repo docs / README | `README.md`, `docs/` | Mistral repo agent | todo | end |
 | Video storyboard + Remotion | `video/` | Mistral video agent | todo | after M2 |

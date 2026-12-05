@@ -25,6 +25,7 @@ final class AppModel {
     @ObservationIgnored let sound = SoundEngine()
     @ObservationIgnored let autoStart = AutoStart()
     @ObservationIgnored var replay: ReplayPlayer!
+    let health = HealthMonitor()
 
     init() {
         controller = SessionController(state: state)
@@ -35,10 +36,12 @@ final class AppModel {
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
         recorder.attach(camera: camera, trackpad: trackpad)
+        health.attach(camera: camera, trackpad: trackpad, sound: sound, recorder: recorder)
         controller.add(replay)
         controller.add(recorder)
         controller.add(sound)
         controller.add(autoStart)
+        controller.add(health)
         replay.requestSessionStart = { [weak self] in self?.controller.startSession() }
         replay.onFinished = { [weak self] in self?.endReplay() }
         autoStart.onStart = { [weak self] in self?.start() }
@@ -90,7 +93,11 @@ final class AppModel {
     /// Tap-along reference: one felt beat (Space while the debug overlay is open).
     func tapBeat() {
         state.tapTimes.append(state.now)
-        if state.tapTimes.count > 64 { state.tapTimes.removeFirst(state.tapTimes.count - 64) }
+        if state.tapTimes.count > 120 { state.tapTimes.removeFirst(state.tapTimes.count - 120) }
+    }
+
+    func clearTaps() {
+        state.tapTimes = []
     }
 
     static func makeSummary(_ state: SessionState) -> SessionSummary {
