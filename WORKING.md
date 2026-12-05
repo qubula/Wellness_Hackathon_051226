@@ -9,10 +9,16 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Decisions needed
 
+Write your answer after **→**. Once you answer, the AI moves the decision into Next (agreed) or Notes.
+
 - [ ] **Deadline**: what time are submissions due, and when is the demo? Needed for the feature freeze.
+  - **→** 
 - [ ] **Demo laptop**: is it this M1 (macOS 27.2)?
+  - **→** 
 - [ ] **Reference heart rate** for checking readings: Apple Watch, chest strap, or a phone fingertip app?
+  - **→** 
 - [ ] **GitHub**: add `origin` → `qubula/Wellness_Hackathon_051226` and push?
+  - **→** 
 
 ## Next (agreed)
 
