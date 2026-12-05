@@ -41,6 +41,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Flicker fix: causes were the screen dimming on every blink (raw eye signal), a sharp heartbeat zoom, finger-pressure jitter on the form, and the shape morph sliding back and forth. Now everything body-driven is smoothed over 1–4 s, the heartbeat is a soft rounded swell, the form follows the smooth guide breath, and morphs only move forward.
 - One large soft form in the session, morphing circle → squircle → rounded triangle (pointing up) → line → back to a circle as you land, across the worlds. Fingers just rest (no pressing per breath). Your finger pressure only gently colours the motion. Cues: "Breathe in as it grows" / "Breathe out as it softens".
 - Visuals v5 (Kuba's 4 inspo images): smooth liquid gradients only. Soft mesh blobs (Tide/Spark/Fog), rising flame curtains (Aurora/Fire), silk ribbons (Stars/Sun/Light), rings (Tunnel). Long OKLab colour transitions, fine grain. No nachos, no tiny circles, no kaleidoscope. Energise = sunset purple → red → orange; Relax = periwinkle → peach.
 - Pivot C: your body is the controller. Rest two fingers and press gently as you breathe in, and the screen follows your breath instantly. 3 worlds per goal (Tide → Aurora → Stars / Spark → Fire → Sun / Fog → Tunnel → Light) unlock as your body gets there. Anticipation haptics before every turn, unlock flourish + sound swell, visible heartbeat, ~2 minutes. Audit: docs/audit.md.
