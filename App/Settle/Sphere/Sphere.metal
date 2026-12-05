@@ -171,8 +171,8 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     float a = cover * alpha;
     acc.col = acc.col * (1.0 - a) + col * a;
     acc.a = acc.a + a * (1.0 - acc.a);
-    float gw = rs * (0.30 + 0.45 * breath + 0.25 * mist);
-    acc.halo += exp(-max(d, 0.0) / max(gw, 1e-4)) * (1.0 - cover) * alpha;
+    float gw = rs * (0.10 + 0.14 * breath + 0.08 * mist) * mix(2.2, 1.0, lightness);
+    acc.halo += exp(-max(d, 0.0) / max(gw, 1e-4)) * (1.0 - cover) * alpha * smoothstep(0.5, 0.25, d);
 }
 
 [[ stitchable ]] half4 settleSphere(float2 pos, half4 color, float2 size, float time, float breath,
@@ -210,11 +210,16 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
 
     float3 coreC = float3(core.rgb), rimC = float3(rim.rgb);
     // Light mode: deep centre (rim, deepened in OKLab) → airy edge (core, lifted towards bg).
-    float3 rimLab = toOklab(rimC); rimLab.x *= 0.82;
-    float3 centreLight = fromOklab(rimLab);
-    float3 edgeLight = fromOklab(mix(toOklab(coreC), toOklab(bg), 0.25));
-    float3 centreDark = coreC * 1.08;
-    float3 edgeDark = rimC * 0.9;
+    // Centre: the deep tone, but never near-black (keep its chroma: inspo is deep blue, not black).
+    float3 centreLab = mix(toOklab(rimC), toOklab(coreC), 0.15);
+    centreLab.x = max(centreLab.x, 0.42);
+    float3 centreLight = fromOklab(centreLab);
+    float3 edgeLight = fromOklab(mix(toOklab(coreC), toOklab(bg), 0.22));
+    // Dark mode: luminous centre (lifted core), deep rim.
+    float3 coreLab = toOklab(coreC); coreLab.x = min(coreLab.x + 0.12, 0.92);
+    float3 centreDark = fromOklab(coreLab);
+    float3 rimLabD = toOklab(rimC); rimLabD.x = max(rimLabD.x, 0.32);
+    float3 edgeDark = fromOklab(rimLabD);
 
     Acc acc;
     acc.col = float3(0.0);
@@ -251,10 +256,9 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     }
 
     // Halo: light mode = a faint tint of the form colour; dark mode = a real glow.
-    float haloAmt = min(acc.halo, 1.0) * (0.25 + 0.45 * breath) * mix(0.5, 1.0, intensity);
+    float haloAmt = min(acc.halo, 1.0) * (0.30 + 0.40 * breath) * mix(0.5, 1.0, intensity);
     float3 haloLight = fromOklab(mix(toOklab(bg), toOklab(edgeLight), 0.55));
-    float3 glowDark = mix(rimC, coreC, 0.5);
-    float3 withHalo = mix(bg + glowDark * haloAmt * 0.55, mix(bg, haloLight, haloAmt * 0.6), lightness);
+    float3 withHalo = mix(bg + centreDark * haloAmt * 0.45, mix(bg, haloLight, haloAmt * 0.5), lightness);
 
     float formAlpha = acc.a * mix(0.55, 1.0, intensity);
     float3 outc = mix(withHalo, acc.col / max(acc.a, 1e-4), formAlpha);

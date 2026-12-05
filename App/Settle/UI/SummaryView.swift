@@ -11,7 +11,7 @@ struct SummaryView: View {
     /// Breath period used only for the fallback breath count. Defaults to the pacer's 10 s.
     var breathPeriod: Double = CalmScore.defaultBreathPeriod
 
-    @State private var shown = false
+    @State private var shown = SnapshotRunner.isActive
     @FocusState private var keyFocus: Bool
 
     /// RSA was measured at both ends of the session.
@@ -105,8 +105,8 @@ struct BreathWaves: View {
     /// Breath cycles drawn across the width (30 s of breathing at 10 s per breath = 3).
     private let cycles = 3
 
-    @State private var progressBefore: CGFloat = 0
-    @State private var progressAfter: CGFloat = 0
+    @State private var progressBefore: CGFloat = SnapshotRunner.isActive ? 1 : 0
+    @State private var progressAfter: CGFloat = SnapshotRunner.isActive ? 1 : 0
 
     var body: some View {
         Canvas { ctx, size in

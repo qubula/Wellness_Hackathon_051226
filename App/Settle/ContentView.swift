@@ -1,64 +1,32 @@
 import SwiftUI
 import SettleCore
+import SettleSession
 
 /// Session screens (brief §3). Owner: Claude Code.
-/// Layout: full-bleed scene; wordmark top-left, pulse top-right; one serif line + one quiet
-/// sans line at the bottom centre; glass suggestion pills bottom-left (idle only).
+/// ContentView = input (keys, focus, intent resolving). SceneView = pure rendering, so the
+/// snapshot runner (`--snapshots`) can render every state to PNG for layout checks.
 /// Type-to-start (Kuba): no text box. Typing at idle writes into the bottom line, Return sends it.
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
-    @State private var draft = ""
+    @State private var buffer = TypeBuffer()
     @State private var resolving = false
-    @State private var result: (intent: SessionIntent, reason: String?)?
-
-    private var theme: Theme { ThemeAnimator.shared.to }
+    @State private var result: IntentResult?
 
     var body: some View {
         let state = model.state
-        ZStack {
-            SphereView(state: state)
-
-            VStack(spacing: 0) {
-                TopBar(state: state)
-                Spacer()
-                BottomLines(state: state, draft: draft, resolving: resolving, result: result)
-                    .padding(.bottom, 56)
+        SceneView(state: state, draft: buffer.text, resolving: resolving, result: result,
+                  health: model.health, onChoose: choose, onDone: { model.reset() })
+            .contentShape(Rectangle())
+            .onTapGesture {
+                focused = true
+                if state.phase == .idle { model.start() }
             }
-            .padding(.horizontal, 36)
-            .padding(.top, 22)
-
-            if state.phase == .idle {
-                SuggestionPills(selected: state.intent) { intent in
-                    choose(intent)
-                }
-                .padding(28)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                .transition(.blurReplace.combined(with: .opacity))
-            }
-
-            if state.phase == .summary, let summary = state.summary {
-                SummaryView(summary: summary) { model.reset() }
-                    .transition(.blurReplace.combined(with: .opacity))
-            }
-
-            if state.isReplay { ReplayMark() }
-            if state.debugVisible { DebugOverlay(state: state, health: model.health) }
-        }
-        .foregroundStyle(theme.ink.color)
-        .environment(\.colorScheme, theme.isLight ? .light : .dark)
-        .animation(Motion.calm, value: state.phase)
-        .animation(.smooth(duration: ThemeAnimator.duration), value: theme)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            focused = true
-            if state.phase == .idle { model.start() }
-        }
-        .focusable()
-        .focused($focused)
-        .focusEffectDisabled()
-        .onAppear { focused = true }
-        .onKeyPress(phases: .down) { press in handleKey(press) }
+            .focusable()
+            .focused($focused)
+            .focusEffectDisabled()
+            .onAppear { focused = true }
+            .onKeyPress(phases: .down) { press in handleKey(press) }
     }
 
     // MARK: - Keys
@@ -80,64 +48,106 @@ struct ContentView: View {
             default: return .ignored
             }
         }
+        if press.modifiers.contains(.command) { return .ignored }
+        guard let key = TypeBuffer.key(fromCharacters: press.characters) else { return .ignored }
         guard state.phase == .idle else {
-            if press.key == .escape { model.reset(); return .handled }
+            if key == .clear { model.reset(); return .handled }
             return .ignored
         }
-        if press.modifiers.contains(.command) { return .ignored }
-        switch press.key {
-        case .return:
-            if draft.trimmingCharacters(in: .whitespaces).isEmpty { model.start() } else { submit() }
-            return .handled
-        case .delete, .deleteForward:
-            if !draft.isEmpty { withAnimation(Motion.snappy) { _ = draft.removeLast() } }
-            return .handled
-        case .escape:
-            withAnimation(Motion.snappy) { draft = "" }
-            return .handled
-        default:
-            let chars = press.characters.filter { !$0.isNewline && ($0.isLetter || $0.isNumber || $0.isPunctuation || $0 == " " || $0 == "'") }
-            guard !chars.isEmpty, draft.count < 80 else { return .ignored }
-            withAnimation(Motion.snappy) {
-                draft += chars
-                result = nil
-            }
-            return .handled
+        var next = buffer
+        let effect = next.apply(key)
+        withAnimation(Motion.snappy) {
+            buffer = next
+            if effect == .changed { result = nil }
         }
+        switch effect {
+        case .submit(let text): submit(text)
+        case .startSession: model.start()
+        case .none, .changed: break
+        }
+        return .handled
     }
 
-    private func submit() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !resolving else { return }
+    private func submit(_ text: String) {
+        guard !resolving else { return }
         withAnimation(Motion.calm) { resolving = true }
         Task {
             let resolved = await model.resolve(text: text)
-            ThemeAnimator.shared.set(resolved.0)
             withAnimation(Motion.calm) {
-                result = resolved
+                result = IntentResult(intent: resolved.0, reason: resolved.1)
                 resolving = false
-                draft = ""
             }
         }
     }
 
     private func choose(_ intent: SessionIntent) {
         model.choose(intent: intent)
-        ThemeAnimator.shared.set(intent)
         withAnimation(Motion.calm) {
-            draft = ""
-            result = (intent, nil)
+            buffer = TypeBuffer()
+            result = IntentResult(intent: intent, reason: nil)
         }
+    }
+}
+
+struct IntentResult: Equatable {
+    var intent: SessionIntent
+    var reason: String?
+}
+
+/// Pure rendering of the whole window for a given state.
+struct SceneView: View {
+    let state: SessionState
+    var draft: String = ""
+    var resolving: Bool = false
+    var result: IntentResult?
+    var health: HealthMonitor?
+    var onChoose: (SessionIntent) -> Void = { _ in }
+    var onDone: () -> Void = {}
+
+    private var theme: Theme { ThemeAnimator.shared.to }
+
+    var body: some View {
+        ZStack {
+            SphereView(state: state)
+
+            VStack(spacing: 0) {
+                TopBar(state: state)
+                Spacer()
+                BottomLines(state: state, draft: draft, resolving: resolving, result: result)
+                    .padding(.bottom, state.phase == .idle ? 112 : 64)
+            }
+            .padding(.horizontal, 40)
+            .padding(.top, 20)
+
+            if state.phase == .idle {
+                SuggestionPills(selected: state.intent, onChoose: onChoose)
+                    .padding(28)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .transition(.blurReplace.combined(with: .opacity))
+            }
+
+            if state.phase == .summary, let summary = state.summary {
+                SummaryView(summary: summary, onDone: onDone)
+                    .transition(.blurReplace.combined(with: .opacity))
+            }
+
+            if state.isReplay { ReplayMark() }
+            if state.debugVisible, let health { DebugOverlay(state: state, health: health) }
+        }
+        .foregroundStyle(theme.ink.color)
+        .environment(\.colorScheme, theme.isLight ? .light : .dark)
+        .animation(Motion.calm, value: state.phase)
+        .animation(.smooth(duration: ThemeAnimator.duration), value: theme)
     }
 }
 
 // MARK: - Motion tokens
 
 enum Motion {
-    /// Big, slow state changes (phase, theme copy).
-    static let calm = Animation.smooth(duration: 1.1, extraBounce: 0)
+    /// State changes (phase, copy swaps).
+    static let calm = Animation.smooth(duration: 0.6)
     /// Typing and small UI responses.
-    static let snappy = Animation.spring(duration: 0.35, bounce: 0.12)
+    static let snappy = Animation.spring(duration: 0.22, bounce: 0.1)
 }
 
 // MARK: - Typography
@@ -190,7 +200,7 @@ private struct BottomLines: View {
     let state: SessionState
     let draft: String
     let resolving: Bool
-    let result: (intent: SessionIntent, reason: String?)?
+    let result: IntentResult?
 
     private var main: (text: String, weak: Bool) {
         switch state.phase {
@@ -217,7 +227,7 @@ private struct BottomLines: View {
         case .idle:
             if !draft.isEmpty { return "Press Return" }
             if resolving { return "Tuning to you" }
-            if let result { return result.reason.map { "\($0) · Rest two fingers on the trackpad" } ?? "Rest two fingers on the trackpad to begin" }
+            if let result { return result.reason ?? "Rest two fingers on the trackpad to begin" }
             return "Start typing, or rest two fingers on the trackpad"
         case .calibrating:
             return state.pulse.bpm == nil ? "Finding your pulse" : "Pulse found"
@@ -241,7 +251,7 @@ private struct BottomLines: View {
                 if state.phase == .idle && !draft.isEmpty { Caret() }
             }
             .frame(height: 50)
-            .animation(state.phase == .breathing ? .smooth(duration: 1.4) : Motion.calm, value: m.text)
+            .animation(state.phase == .breathing ? .smooth(duration: 1.0) : Motion.calm, value: m.text)
 
             Text(secondary)
                 .font(Type.body)
@@ -281,9 +291,7 @@ private struct SuggestionPills: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("SUGGESTIONS").font(Type.label).tracking(1.4).opacity(0.45)
-                .padding(.leading, 4)
+        VStack(spacing: 0) {
             HStack(spacing: 8) {
                 ForEach(items, id: \.1) { item in
                     Pill(label: item.0, selected: selected == item.1) { onChoose(item.1) }

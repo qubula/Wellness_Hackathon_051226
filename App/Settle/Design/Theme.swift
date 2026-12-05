@@ -76,6 +76,13 @@ final class ThemeAnimator {
         changedAt = Date()
     }
 
+    /// Set a theme instantly (snapshots).
+    func jump(to intent: SessionIntent) {
+        from = Theme.forIntent(intent)
+        to = from
+        changedAt = .distantPast
+    }
+
     /// Smooth (ease-in-out) blend between themes.
     func current(at date: Date) -> Theme {
         let x = min(max(date.timeIntervalSince(changedAt) / Self.duration, 0), 1)
