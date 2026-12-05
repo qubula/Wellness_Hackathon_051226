@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Observation
 import SettleCore
 import SettleSession
@@ -31,6 +32,7 @@ final class AppModel {
     @ObservationIgnored let autoStart = AutoStart()
     @ObservationIgnored var replay: ReplayPlayer!
     let health = HealthMonitor()
+    @ObservationIgnored let nudge = BreakNudge()
 
     init() {
         controller = SessionController(state: state)
@@ -60,7 +62,16 @@ final class AppModel {
         controller.onFinish = { [beatLog] state in
             state.summary = AppModel.makeSummary(state, beatLog: beatLog)
         }
-        if !SnapshotRunner.isActive { controller.boot() }   // snapshots: no sensors, no sound
+        if !SnapshotRunner.isActive {
+            controller.boot()
+            nudge.onStart = { [weak self] in
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                if self?.state.phase == .summary { self?.reset() }
+                self?.start()
+            }
+            nudge.begin()
+        }   // snapshots: no sensors, no sound
         // Launch with `--test-panel` to open the test panel immediately.
         if CommandLine.arguments.contains("--test-panel") { state.debugVisible = true }
         if CommandLine.arguments.contains("--auto-start") { start() }

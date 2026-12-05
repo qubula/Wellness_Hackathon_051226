@@ -28,6 +28,8 @@ struct SettleApp: App {
                     .keyboardShortcut("d", modifiers: [.command, .option])
                 Button("Toggle Replay") { model.toggleReplay() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
+                Button("Show Break Nudge") { model.nudge.show(minutes: 52) }
+                    .keyboardShortcut("b", modifiers: [.command, .option])
             }
         }
     }
