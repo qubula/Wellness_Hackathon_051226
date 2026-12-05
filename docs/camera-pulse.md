@@ -76,16 +76,48 @@ q_agree  = 1 if either BPM is missing, else clamp01(1 − max(0, |fftBpm − bea
 Face lost: quality decays linearly to 0 over 3 s, `bpm` goes nil after 3 s, `smoothedBPM` and
 `beatTimes` are kept (the heartbeat must not stall). Permission denied / no camera: log once, stay idle.
 
+## Recalibration from real camera data (12:26 & 12:43 live `--dump-camera` runs, Kuba in front of the Mac)
+
+Root cause of "quality stuck at exactly 0": on a real face the in-band SNR of the POS signal is
+**mean ≈ 0 dB (range −4…+5)**, so the original `snrLowDb = 3` pinned `qSnr` at 0. Measured on the
+dump: roiMotion mean 0.02 / p95 0.05 of face width (Vision box jitter), so `motionFullScale = 0.10`
+also punished a still face. Beat detection missed ~30 % of true beats at SNR ≈ 0 dB because the
+wide (±0.33 s) local-max window let noise spikes veto true peaks.
+
+Changes (all swept offline against the dump, whose true HR was 87.9 bpm by long-window FFT and
+autocorrelation 86.1):
+
+- `snrLowDb −5, snrHighDb 7` (was 3/12), SNR is EMA-smoothed (τ ≈ 3 s) so one noisy FFT window
+  cannot crash quality.
+- `motionFullScale 0.25` (was 0.10).
+- Beat detection: narrow local-max window `peakWindowSeconds 0.10` (refractory 0.33 s is enforced
+  by the candidate jump, not the max window), adaptive threshold `threshStd 0.8σ` (was 0.5),
+  21-sample (~0.084 s) box smoothing on the 250 Hz signal (51+ locks onto half-period harmonic
+  peaks), interval validation against the median of the last 8 valid intervals with an 18 % band.
+- Confidence: needs the first FFT to have run, quality ≥ 0.2 **and** FFT/beat agreement ≥ 0.6 for
+  a net 5 s (hysteresis: decays at 2× instead of resetting), ≥ 6 beats; sustained quality < 0.05
+  for 3 s revokes it (noise-only / out-of-band sit at exactly 0).
+
+Live result after the fix: **bpm appears ~14–20 s after launch** (still face, indoor light),
+quality 0.2–0.45; offline replay of the 60 s dump: final bpm 86.0 vs spectral truth 87.9 (err 1.9),
+first bpm at 14.3 s; second live session (more motion): bpm ~72–79 with quality collapsing to 0
+when roiMotion spiked — correct behaviour under motion. `--dump-camera` CSV:
+`~/Library/Application Support/Settle/camera-dump.csv` (truncated on start).
+
 ## Key parameters (all in `PulseProcessorConfig`)
 
-internal grid 30 Hz · POS window 1.6 s · band 0.7–3.0 Hz · upsample 250 Hz · refractory 0.33 s ·
-interval range 0.33–1.5 s · median of 5 intervals · outlier 25 % · FFT window 10 s (min 4 s, every 0.5 s,
-1024 pt) · SNR ±0.15 Hz · smooth τ 6 s · confidence 0.5 for 5 s with ≥ 6 beats · face-lost 3 s ·
-beat window 60 s.
+internal grid 30 Hz · POS window 1.6 s · band 0.7–3.0 Hz · upsample 250 Hz (21-sample box smoothing) ·
+refractory 0.33 s · peak local-max window 0.10 s · threshold mean+0.8σ · interval range 0.33–1.5 s ·
+bpm = median of last 5 valid intervals, validated against median of last 8 (18 % band) · FFT window
+10 s (min 4 s, every 0.5 s, 1024 pt) · SNR ±0.15 Hz mapped from −5…+7 dB (EMA) · smooth τ 6 s ·
+confidence: quality ≥ 0.2 + agreement ≥ 0.6 for net 5 s after first FFT, ≥ 6 beats, revoked below
+quality 0.05 for 3 s · face-lost 3 s · beat window 60 s · motion full scale 0.25.
 
 ## Verification (camera cannot be driven from the CLI; the processor is tested directly)
 
-`swift test --scratch-path .build-camera --filter SettleCameraTests` — **14 tests, 0 failures**.
+`swift test --scratch-path .build-camera --filter SettleCameraTests` — **16 tests, 0 failures**
+(incl. `RealCameraDumpTests`, which replays `camera-dump.csv` through the processor and prints
+diagnostics; it XCTSkips when no dump exists).
 Synthetic 30 fps RGB (HR modulated 60→72 bpm by a 0.1 Hz "breath" sine + noise + 5 % illumination
 drift), 60 s: after warm-up **mean BPM error 1.25 bpm, max 2.6 bpm (< 3)**, correlation with the
 0.1 Hz modulation **0.94**, measured swing 9.6 of 12 bpm. Noise-only: `bpm` nil throughout, quality
@@ -95,8 +127,10 @@ smoothedBPM kept. Replay determinism: identical readings from identical samples.
 
 ## Known limits
 
-- Capture path (Vision/AVFoundation) is compile-checked only — no camera in CLI tests; validate live
-  against the tap-along reference (S7, ±5 bpm target).
+- Capture path is validated live (see above), not in CLI tests; final accuracy vs tap-along
+  reference (S7, ±5 bpm target) still to be measured on the demo laptop.
+- Beat-to-beat bpm on low-SNR real faces (SNR ≈ 0 dB) still jitters ±10 %; the FFT is more stable
+  there but per spec it only gates quality.
 - Vision orientation `.right` assumed for the FaceTime buffer, with a fallback cycle if no face.
 - Beat detection lags ~0.33 s (refractory lookahead); intervals are unaffected.
 - Fixed ROI fractions instead of landmarks; motion is only a quality term, not compensated.

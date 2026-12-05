@@ -15,15 +15,37 @@ public struct PulseProcessorConfig: Sendable {
     /// Beat-detection grid (Hz). The filtered signal is upsampled to this rate with
     /// Catmull-Rom interpolation, then peaks are refined by parabolic interpolation.
     public var upsampleRate: Double = 250
-    /// Minimum spacing between two accepted peaks (max detectable rate ~182 bpm).
+    /// Minimum spacing between two accepted peaks (max detectable rate ~182 bpm). Enforced by
+    /// skipping candidates after an accepted peak, NOT by the local-max window (which would
+    /// reject true peaks on low-SNR signals when a nearby noise spike is higher).
     public var refractorySeconds: Double = 0.33
+    /// Local-max window for peak candidacy (s). Small: at SNR ≈ 0 dB a noise spike inside the
+    /// refractory window must not veto a true peak.
+    public var peakWindowSeconds: Double = 0.10
+    /// Adaptive threshold: peak must exceed mean + threshStd * std of the last 10 s.
+    /// Swept on a real --dump-camera recording (true HR 87.9 bpm): lower thresholds let noise
+    /// spikes through at SNR ≈ 0 dB and jitter the beat BPM.
+    public var threshStd: Double = 0.8
+    /// Peak must exceed minPeakFraction * median of the last 8 accepted peak heights.
+    public var minPeakFraction: Double = 0.45
+    /// Box smoothing applied to the upsampled signal before peak detection (samples at the
+    /// upsample rate; 21 ≈ 0.084 s at 250 Hz). Suppresses noise spikes that otherwise win the
+    /// local-max contest at SNR ≈ 0 dB and create spurious short intervals. (Larger windows
+    /// relatively boost the 2nd harmonic of the pulse and lock the detector onto half-period
+    /// peaks — measured on the synthetic RSA test.)
+    public var upSmoothWindow: Int = 21
     /// Valid beat-to-beat interval range (s): 40–182 bpm.
     public var minIntervalSeconds: Double = 0.33
     public var maxIntervalSeconds: Double = 1.5
     /// bpm = 60 / median of the last (up to) N valid intervals.
     public var medianIntervals: Int = 5
+    /// Interval *validation* compares against the median of the last N valid intervals
+    /// (longer than the publish window, so one bad cluster cannot poison the outlier gate).
+    public var validationIntervals: Int = 8
     /// Intervals further than this fraction from the running median are rejected as outliers.
-    public var outlierFraction: Double = 0.25
+    /// 0.18: real low-SNR recordings showed spurious extra peaks at ~0.85x the true interval,
+    /// which a 25 % band let through and made beatBpm jitter by ±10 bpm.
+    public var outlierFraction: Double = 0.18
     /// FFT sanity/quality window (s) and cadence.
     public var fftWindowSeconds: Double = 10
     public var fftMinSeconds: Double = 4
@@ -31,27 +53,37 @@ public struct PulseProcessorConfig: Sendable {
     public var fftLength: Int = 1024
     /// SNR: power within ±this Hz of the HR peak (and its 2nd harmonic) vs the rest of the band.
     public var snrHalfWidthHz: Double = 0.15
-    /// SNR (dB) mapping to quality 0...1.
-    public var snrLowDb: Double = 3
-    public var snrHighDb: Double = 12
+    /// SNR (dB) mapping to quality 0...1. Recalibrated on real faces (--dump-camera): in-band SNR
+    /// of the POS signal is typically −4…+5 dB (mean ≈ 0 dB), so the old 3…12 dB mapping pinned
+    /// qSnr at 0 and quality stayed exactly 0.
+    public var snrLowDb: Double = -5
+    public var snrHighDb: Double = 7
     /// FFT-vs-beat BPM agreement: free difference (bpm) before quality starts dropping, and the
     /// difference at which quality reaches 0. Generous, because the ~10 s FFT of a frequency-
     /// modulated (RSA) carrier smears across sidebands.
-    public var agreeFreeBpm: Double = 5
-    public var agreeZeroBpm: Double = 12
+    public var agreeFreeBpm: Double = 6
+    public var agreeZeroBpm: Double = 20
     /// Time constant (s) of the slow EMA behind `smoothedBPM` (S3 heartbeat).
     public var smoothTauSeconds: Double = 6
     /// Confidence gate: quality must stay >= this for `confidenceSeconds` with >= `minBeats`
     /// beats before `bpm` is published (nil until then).
-    public var confidenceQuality: Double = 0.5
+    public var confidenceQuality: Double = 0.2
     public var confidenceSeconds: Double = 5
+    /// Confidence also requires the FFT and beat BPM to agree this well: on noise-only input
+    /// the two rarely agree, so bpm stays nil even if the quality gate flickers open.
+    public var confidenceAgree: Double = 0.6
+    /// Quality below this for longer than confidenceBadSeconds revokes confidence (noise-only,
+    /// out-of-band tones sit at exactly 0).
+    public var confidenceBadQuality: Double = 0.05
+    public var confidenceBadSeconds: Double = 3
     public var minBeats: Int = 6
     /// Face lost: quality decays linearly to 0 over this many seconds and `bpm` goes nil after it.
     public var faceLostSeconds: Double = 3
     /// `beatTimes` keeps the last this many seconds.
     public var beatWindowSeconds: Double = 60
-    /// roiMotion value that maps to motion quality 0.
-    public var motionFullScale: Double = 0.10
+    /// roiMotion value that maps to motion quality 0. Real Vision box jitter on a still face is
+    /// mean ≈ 0.02 / p95 ≈ 0.05 of face width, so 0.10 punished normal jitter too much.
+    public var motionFullScale: Double = 0.25
     /// Quality term used before the first FFT result exists (below the confidence threshold,
     /// so it can never unlock bpm on its own).
     public var qualityBeforeFFT: Double = 0.4
@@ -59,6 +91,33 @@ public struct PulseProcessorConfig: Sendable {
     public var source: PulseSource = .camera
 
     public init() {}
+}
+
+/// Live diagnostics of `PulseProcessor`, for the app's test panel / health.json.
+/// Updated on every assembled reading; read via `PulseProcessor.diagnostics` (thread-safe).
+public struct PulseDiagnostics: Codable, Sendable, Equatable {
+    /// SNR (dB) of the last FFT quality check over the 0.7–3 Hz band. nil before the first FFT.
+    public var snrDb: Double?
+    /// BPM implied by the FFT peak of the last ~10 s window (sanity check only). nil before first FFT.
+    public var fftBpm: Double?
+    /// Beat-to-beat BPM (median of the last ~5 valid intervals). nil until beats are found.
+    public var beatBpm: Double?
+    public var qSnr: Double
+    public var qFace: Double
+    public var qMotion: Double
+    public var qAgree: Double
+    /// Last ROI motion value seen (fraction of face width).
+    public var roiMotion: Double
+    /// Time (s) the quality has stayed >= confidenceQuality so far.
+    public var confTime: Double
+
+    public init(snrDb: Double? = nil, fftBpm: Double? = nil, beatBpm: Double? = nil,
+                qSnr: Double = 0, qFace: Double = 0, qMotion: Double = 0, qAgree: Double = 0,
+                roiMotion: Double = 0, confTime: Double = 0) {
+        self.snrDb = snrDb; self.fftBpm = fftBpm; self.beatBpm = beatBpm
+        self.qSnr = qSnr; self.qFace = qFace; self.qMotion = qMotion; self.qAgree = qAgree
+        self.roiMotion = roiMotion; self.confTime = confTime
+    }
 }
 
 /// The pure, camera-free rPPG processing chain: `CameraRawSample`s in → `PulseReading` out.
@@ -92,7 +151,8 @@ public final class PulseProcessor {
     private var filtY: [Double] = []
 
     // MARK: upsampled (250 Hz) buffer for beat detection
-    private var up: [Double] = []
+    private var up: [Double] = []       // smoothed, used for detection
+    private var upRaw: [Double] = []    // raw Catmull-Rom values (for smoothing)
     private var upStartT: Double = 0
     private var upNextT: Double = 0
     private var upInitialized = false
@@ -113,15 +173,19 @@ public final class PulseProcessor {
     private var lastFftT: Double = -1e9
     private var fftBpm: Double?
     private var snrDb: Double?
+    /// EMA of snrDb (tau ≈ 3 s) so one noisy FFT window cannot crash the quality to 0.
+    private var snrDbEma: Double?
 
     // MARK: quality / confidence
     private var lastFaceT: Double?
     private var lastRoiMotion = 0.0
     private var confTime = 0.0
+    private var badTime = 0.0
     private var confident = false
     private var smoothedBpm: Double?
     private var lastAssembleT: Double?
     private var current: PulseReading
+    private var diag = PulseDiagnostics()
 
     public init(config: PulseProcessorConfig = PulseProcessorConfig()) {
         self.config = config
@@ -197,6 +261,13 @@ public final class PulseProcessor {
         return bpmEffT
     }
 
+    /// Live diagnostics of the quality computation (test panel / health.json). Thread-safe.
+    public var diagnostics: PulseDiagnostics {
+        lock.lock()
+        defer { lock.unlock() }
+        return diag
+    }
+
     public func reset() {
         lock.lock()
         defer { lock.unlock() }
@@ -209,16 +280,19 @@ public final class PulseProcessor {
         bpmEffT = nil
         fftBpm = nil
         snrDb = nil
+        snrDbEma = nil
         lastFftT = -1e9
         lastFaceT = nil
         lastRoiMotion = 0
         confTime = 0
+        badTime = 0
         confident = false
         smoothedBpm = nil
         lastAssembleT = nil
         prevRaw = nil
         gridDirty = true
         current = PulseReading(source: config.source)
+        diag = PulseDiagnostics()
     }
 
     // MARK: grid + POS + filter
@@ -271,6 +345,7 @@ public final class PulseProcessor {
         bandpass.reset()
         filtT.removeAll(); filtY.removeAll()
         up.removeAll()
+        upRaw.removeAll()
         upStartT = 0; upNextT = 0; upInitialized = false; nextCandidate = 0
         upMean = 0; upStd = 0
         // Beats/intervals are kept on purpose: the interval range check rejects gaps > 1.5 s.
@@ -287,7 +362,11 @@ public final class PulseProcessor {
             upNextT = upStartT
         }
         while upNextT <= newFilteredT {
-            up.append(catmullRom(upNextT))
+            upRaw.append(catmullRom(upNextT))
+            let k = min(config.upSmoothWindow, upRaw.count)
+            var m = 0.0
+            for j in (upRaw.count - k)..<upRaw.count { m += upRaw[j] }
+            up.append(m / Double(k))
             upNextT += 1.0 / upFs
         }
         // Trim, but never past the already-processed peak-detection cursor.
@@ -296,6 +375,7 @@ public final class PulseProcessor {
             let k = min(up.count - upCap, max(0, nextCandidate - r))
             if k > 0 {
                 up.removeFirst(k)
+                upRaw.removeFirst(k)
                 upStartT += Double(k) / upFs
                 nextCandidate -= k
             }
@@ -331,14 +411,19 @@ public final class PulseProcessor {
 
     private func isPeak(_ i: Int, r: Int) -> Bool {
         let x = up[i]
-        guard x > upMean + 0.5 * upStd else { return false }          // adaptive threshold
-        if peakHeights.count >= 4 {                                    // relative to recent peaks
+        guard x > upMean + config.threshStd * upStd else { return false }   // adaptive threshold
+        if peakHeights.count >= 4 {                                          // relative to recent peaks
             let recent = Array(peakHeights.suffix(8)).sorted()
-            guard x > 0.5 * recent[recent.count / 2] else { return false }
+            guard x > config.minPeakFraction * recent[recent.count / 2] else { return false }
         }
-        let lo = max(0, i - r)
+        // Local max over a NARROW window only; the refractory spacing is enforced separately by
+        // the nextCandidate jump in upsampleAndDetect (r), so a noise spike within 0.33 s of a
+        // true peak no longer vetoes it. DECISION: measured on a real --dump-camera recording
+        // (SNR ≈ 0 dB): the wide window missed ~30 % of true beats.
+        let pw = max(1, Int(config.peakWindowSeconds * config.upsampleRate + 0.5))
+        let lo = max(0, i - pw)
         for j in lo..<i { if up[j] > x { return false } }
-        let hi = min(up.count - 1, i + r)
+        let hi = min(up.count - 1, i + pw)
         for j in (i + 1)...hi { if up[j] >= x { return false } }
         return true
     }
@@ -352,7 +437,8 @@ public final class PulseProcessor {
             let den = y0 - 2.0 * y1 + y2
             if den < 0 { delta = max(-0.5, min(0.5, 0.5 * (y0 - y2) / den)) }
         }
-        let tBeat = upStartT + (Double(i) + delta) / config.upsampleRate
+        // Compensate the causal box smoothing delay: (k-1)/2 samples.
+        let tBeat = upStartT + (Double(i) + delta - Double(config.upSmoothWindow - 1) / 2.0) / config.upsampleRate
         beats.append(tBeat)
         if beats.count > 4000 { beats.removeFirst(2000) }
         peakHeights.append(y1)
@@ -361,10 +447,10 @@ public final class PulseProcessor {
         if let last = lastBeatT {
             let dt = tBeat - last
             if dt >= config.minIntervalSeconds && dt <= config.maxIntervalSeconds {
-                let med = median(validIntervals) ?? dt
+                let med = median(Array(validIntervals.suffix(config.validationIntervals))) ?? dt
                 if abs(dt - med) <= config.outlierFraction * med {
                     validIntervals.append(dt)
-                    if validIntervals.count > config.medianIntervals + 2 { validIntervals.removeFirst() }
+                    if validIntervals.count > config.validationIntervals + 2 { validIntervals.removeFirst() }
                     let recent = Array(validIntervals.suffix(config.medianIntervals))
                     if let m = median(recent), m > 0 {
                         beatBpm = 60.0 / m
@@ -441,6 +527,7 @@ public final class PulseProcessor {
         for k in kLo...kHi { pAll += mags[k] }
         let pNoise = max(pAll - pSig, 1e-12)
         snrDb = 10.0 * log10(max(pSig, 1e-12) / pNoise)
+        snrDbEma = snrDbEma == nil ? snrDb : 0.7 * snrDbEma! + 0.3 * snrDb!
         lastFftT = now
     }
 
@@ -460,7 +547,7 @@ public final class PulseProcessor {
         let qFace = facePresent ? 1.0 : clamp01(1.0 - faceAge / config.faceLostSeconds)
 
         let qSnr: Double
-        if let snr = snrDb {
+        if let snr = snrDbEma ?? snrDb {
             qSnr = clamp01((snr - config.snrLowDb) / (config.snrHighDb - config.snrLowDb))
         } else {
             qSnr = config.qualityBeforeFFT
@@ -477,18 +564,33 @@ public final class PulseProcessor {
 
         let quality = clamp01(qSnr * qFace * qMotion * qAgree)
 
-        if quality >= config.confidenceQuality {
+        // No confidence accumulation before the first FFT: the neutral pre-FFT quality carries
+        // no SNR evidence (measured: on noise-only input it let bpm publish before any FFT ran).
+        if snrDbEma != nil && quality >= config.confidenceQuality && qAgree >= config.confidenceAgree {
             confTime += dt
         } else {
-            confTime = 0
+            // Hysteresis: brief quality dips (one noisy FFT window) do not reset the timer
+            // instantly; it decays at 2x so ~2.5 s of bad quality still clears it.
+            confTime = max(0, confTime - 2.0 * dt)
         }
         if confTime >= config.confidenceSeconds && beats.count >= config.minBeats {
             confident = true
+        }
+        // Sustained near-zero quality (noise-only, out-of-band tone) revokes confidence.
+        if quality < config.confidenceBadQuality {
+            badTime += dt
+            if badTime > config.confidenceBadSeconds {
+                confident = false
+                confTime = 0
+            }
+        } else {
+            badTime = 0
         }
         let faceLostLong = !facePresent && faceAge > config.faceLostSeconds
         if faceLostLong {
             confident = false
             confTime = 0
+            badTime = 0
         }
 
         let bpm: Double? = (confident && !faceLostLong) ? beatBpm : nil
@@ -507,6 +609,9 @@ public final class PulseProcessor {
 
         current = PulseReading(bpm: bpm, smoothedBPM: smoothedBpm, beatTimes: beatTimes,
                                quality: quality, source: config.source)
+        diag = PulseDiagnostics(snrDb: snrDbEma ?? snrDb, fftBpm: fftBpm, beatBpm: beatBpm,
+                                qSnr: qSnr, qFace: qFace, qMotion: qMotion, qAgree: qAgree,
+                                roiMotion: lastRoiMotion, confTime: confTime)
         return current
     }
 

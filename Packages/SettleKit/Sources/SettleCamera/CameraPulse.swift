@@ -27,10 +27,15 @@ public final class CameraPulse: SessionModule {
     private var lastWritten: PulseReading?
     // Benign-race flag: worst case the one-time log prints twice.
     nonisolated(unsafe) private var loggedPermissionFailure = false
+    // `--dump-camera`: append every raw sample as CSV for offline analysis (tools/tests).
+    private var dumpEnabled = false
+    private var dumpHandle: FileHandle?
 
     public func start(state: SessionState, clock: SessionClock) {
         self.state = state
         self.clock = clock
+        dumpEnabled = CommandLine.arguments.contains("--dump-camera")
+        if dumpEnabled { openDump() }
         capture.clockProvider = { [weak clock] in clock?.now ?? 0 }
         capture.onSample = { [weak self] sample in self?.handleSample(sample) }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -60,6 +65,8 @@ public final class CameraPulse: SessionModule {
 
     public func stop() {
         capture.stop()
+        try? dumpHandle?.close()
+        dumpHandle = nil
     }
 
     // MARK: internals
@@ -71,8 +78,31 @@ public final class CameraPulse: SessionModule {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.onRawSample?(sample)
+            self.appendDump(sample)
             if let state = self.state { self.write(reading, to: state) }
         }
+    }
+
+    // MARK: --dump-camera (CSV raw dump, truncated on start)
+
+    private func openDump() {
+        let dir = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("Library/Application Support/Settle", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("camera-dump.csv")
+        FileManager.default.createFile(atPath: url.path,
+                                       contents: Data("t,r,g,b,faceFound,roiMotion\n".utf8))
+        dumpHandle = try? FileHandle(forWritingAtPath: url.path)
+        if dumpHandle != nil {
+            print("CameraPulse: --dump-camera → \(url.path)")
+        }
+    }
+
+    private func appendDump(_ s: CameraRawSample) {
+        guard dumpEnabled, let h = dumpHandle else { return }
+        let line = String(format: "%.4f,%.2f,%.2f,%.2f,%d,%.4f\n",
+                          s.t, s.r, s.g, s.b, s.faceFound ? 1 : 0, s.roiMotion)
+        if let d = line.data(using: .utf8) { try? h.write(contentsOf: d) }
     }
 
     private func write(_ reading: PulseReading, to state: SessionState) {
