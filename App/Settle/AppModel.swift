@@ -26,6 +26,9 @@ final class AppModel {
     @ObservationIgnored let director = Director()
     @ObservationIgnored let worlds = WorldDirector()
     @ObservationIgnored let breathInput = BreathInputTracker()
+    @ObservationIgnored let storyRecorder = SessionStoryRecorder()
+    /// The Wrapped-style recap for the last session.
+    var storyCards: [StoryCard] = []
     @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
@@ -50,6 +53,7 @@ final class AppModel {
         controller.add(bodyEstimator)
         controller.add(director)
         controller.add(worlds)
+        controller.add(storyRecorder)
         controller.add(beatLog)
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
@@ -67,8 +71,10 @@ final class AppModel {
         autoStart.canStart = { [weak self] in self?.readyToStart ?? false }
         // DECISION: the call site passes the BeatLog (capture list, no retain cycle) — this is
         // the one line outside makeSummary that had to change so makeSummary can read the log.
-        controller.onFinish = { [beatLog] state in
-            state.summary = AppModel.makeSummary(state, beatLog: beatLog)
+        controller.onFinish = { [weak self, beatLog] state in
+            let summary = AppModel.makeSummary(state, beatLog: beatLog)
+            state.summary = summary
+            self?.storyCards = self?.storyRecorder.story(intent: state.intent, summary: summary) ?? []
         }
         if !SnapshotRunner.isActive {
             controller.boot()

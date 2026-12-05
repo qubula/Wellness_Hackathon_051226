@@ -13,6 +13,7 @@ enum SnapshotRunner {
         var draft = ""
         var resolving = false
         var result: IntentResult?
+        var cards: [StoryCard] = []
         var setup: (SessionState) -> Void = { _ in }
     }
 
@@ -88,6 +89,22 @@ enum SnapshotRunner {
             sum.bodyStory = "You settled 8 bpm below your starting rate."
             s.summary = sum
         },
+        Case(name: "12b-story-heart", intent: .calm, cards: [
+            StoryCard(kicker: "YOUR HEART", big: "−7 bpm", line: "Your heart slowed from 78 to 71 bpm. That's your body letting go.",
+                      chart: .line([78, 78, 77, 76, 76, 75, 74, 73, 73, 72, 71, 71]))]) { s in
+            s.phase = .summary; s.summary = SessionSummary(duration: 120)
+        },
+        Case(name: "12c-story-journey", intent: .energize, cards: [
+            StoryCard(kicker: "YOUR JOURNEY", big: "Sun", line: "You unlocked 2 of 2 worlds with your body in 1:48.",
+                      chart: .worlds(names: ["Spark", "Fire", "Sun"], reached: 2))]) { s in
+            s.phase = .summary; s.summary = SessionSummary(duration: 120)
+        },
+        Case(name: "09b-signals", intent: .energize) { s in
+            s.phase = .breathing; s.elapsed = 60; s.breath = BreathState(phase: 0.6)
+            s.world.index = 1; s.world.progress = 0.4; s.experience.chapterTitle = "Fire"; s.experience.chapterElapsed = 1
+            s.pulse = PulseReading(bpm: 84, smoothedBPM: 84, quality: 0.6, source: .camera)
+            s.body.baselineBPM = 76; s.eyes = EyeReading(openness: 0.3, opennessNorm: 1, quality: 0.8)
+        },
         Case(name: "13-summary-nodata", intent: .focus) { s in
             s.phase = .summary; s.summary = SessionSummary(duration: 300)
         },
@@ -105,7 +122,7 @@ enum SnapshotRunner {
             let state = SessionState()
             state.intent = c.intent
             c.setup(state)
-            let view = SceneView(state: state, draft: c.draft, resolving: c.resolving, result: c.result)
+            let view = SceneView(state: state, draft: c.draft, resolving: c.resolving, result: c.result, storyCards: c.cards)
                 .frame(width: size.width, height: size.height)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 1

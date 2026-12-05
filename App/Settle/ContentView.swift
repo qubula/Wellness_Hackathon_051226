@@ -16,7 +16,7 @@ struct ContentView: View {
     var body: some View {
         let state = model.state
         SceneView(state: state, draft: buffer.text, resolving: resolving, result: model.readyToStart ? result : nil,
-                  health: model.health, onChoose: choose, onDone: { model.reset() })
+                  health: model.health, storyCards: model.storyCards, onChoose: choose, onDone: { model.reset() })
             .contentShape(Rectangle())
             .onTapGesture { focused = true }   // clicking never starts a session (Kuba): type, or rest fingers
             .focusable()
@@ -98,6 +98,7 @@ struct SceneView: View {
     var resolving: Bool = false
     var result: IntentResult?
     var health: HealthMonitor?
+    var storyCards: [StoryCard] = []
     var onChoose: (SessionIntent) -> Void = { _ in }
     var onDone: () -> Void = {}
 
@@ -144,8 +145,11 @@ struct SceneView: View {
             }
 
             if state.phase == .summary, let summary = state.summary {
-                SummaryView(summary: summary, onDone: onDone)
-                    .transition(.blurReplace.combined(with: .opacity))
+                Group {
+                    if storyCards.isEmpty { SummaryView(summary: summary, onDone: onDone) }
+                    else { StoryView(cards: storyCards, onDone: onDone) }
+                }
+                .transition(.blurReplace.combined(with: .opacity))
             }
 
             if state.isReplay { ReplayMark() }
@@ -279,6 +283,7 @@ private struct ChapterOverlay: View {
                     .animation(.spring(duration: 0.5, bounce: 0.3), value: w.index)
                 }
             }
+            SignalIndicators(state: state)
             VStack(spacing: 6) {
                 Text(x.chapterTitle)
                     .font(Type.display(30)).tracking(-0.3).opacity(0.9)
@@ -293,6 +298,44 @@ private struct ChapterOverlay: View {
             .id(x.chapter)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// What your body is doing right now and whether it's moving you forward: Heart, Breath, Eyes.
+/// Each lights up when it pushes you toward the next world, so cause → effect is visible.
+private struct SignalIndicators: View {
+    let state: SessionState
+
+    var body: some View {
+        let i = state.intent
+        let up = i == .energize || i == .joy
+        let bpm = state.pulse.smoothedBPM, base = state.body.baselineBPM
+        let delta = (bpm != nil && base != nil) ? bpm! - base! : nil
+        let heart: Double = delta.map { d in
+            up ? min(max(d / 10, 0), 1) : (i == .focus ? 1 - min(abs(d) / 10, 1) : min(max(-d / 6, 0), 1))
+        } ?? 0
+        let breath: Double = state.breathInput.active ? state.breathInput.sync : state.experience.coherence
+        let eyesQ = min(state.eyes.quality * 2, 1)
+        let eyes: Double = (i == .focus || up)
+            ? (1 - state.body.drowsiness) * eyesQ
+            : (1 - min(max(state.eyes.opennessNorm ?? 1, 0), 1)) * eyesQ
+        HStack(spacing: 18) {
+            pill("Heart", heart, delta.map { String(format: "%@%d", $0 >= 0 ? "+" : "−", Int(abs($0).rounded())) })
+            pill("Breath", breath, nil)
+            pill("Eyes", eyes, nil)
+        }
+        .animation(.smooth(duration: 1.2), value: heart)
+        .animation(.smooth(duration: 1.2), value: breath)
+        .animation(.smooth(duration: 1.2), value: eyes)
+    }
+
+    private func pill(_ name: String, _ v: Double, _ detail: String?) -> some View {
+        HStack(spacing: 6) {
+            Circle().frame(width: 6, height: 6).opacity(0.2 + 0.8 * v)
+                .scaleEffect(1 + 0.4 * v)
+            Text(name.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.3).opacity(0.35 + 0.5 * v)
+            if let detail { Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).opacity(0.6) }
+        }
     }
 }
 
