@@ -10,6 +10,16 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
+- [ ] **End slogan**: pick one (or mix), and I'll re-render in ~2 min:
+  1. Insert a `<br />` into your day.
+  2. Claude's on it. You're off it.
+  3. Push code. Pull a breath.
+  4. Let it compile. You decompress.
+  5. Commit to a break.
+  6. Your agent is thinking. You don't have to.
+  7. Ctrl + Breathe.
+  8. While it builds, you unwind.
+  - **→** 
 - [ ] **Merge into main?** `main` on GitHub has new commits from elsewhere (likely the README work), so my push to `main` was rejected. My work is pushed to `Qubula/bristleworm`. Should I merge `origin/main` into my branch and push both (no force)?
   - **→** 
 - [ ] **Hold glitch: fixed?** Two causes found and fixed: the sound jumped in level at the start and end of every hold (audible click), and the trackpad ticks used a guessed hold length (mistimed ticks). Visual steps are proven stable by a new test. If it still glitches: is it sound, the fingers (haptics), or the picture?
