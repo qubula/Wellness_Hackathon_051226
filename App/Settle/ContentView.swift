@@ -312,7 +312,15 @@ private struct BottomLines: View {
             if let result { return ("\(result.intent.displayName).", false) }
             return ("", true)   // the typewriter shows example phrases
         case .calibrating, .breathing, .closing:
-            return (state.experience.cue, false)
+            // Always guide (Kuba 15:25): countdown / nudge / teaching cue win, else the step word.
+            let cue = state.experience.cue
+            if !cue.isEmpty { return (cue, false) }
+            switch state.experience.step {
+            case .inhale: return ("Breathe in", false)
+            case .topUp: return ("In again", false)
+            case .holdIn, .holdOut: return ("Hold", false)
+            case .exhale: return ("Breathe out", false)
+            }
         case .summary:
             return ("", false)
         }
@@ -357,6 +365,9 @@ private struct BottomLines: View {
             .frame(height: 76)
             .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
 
+            if state.phase == .breathing || state.phase == .calibrating || state.phase == .closing {
+                StepProgress(state: state)
+            }
             if state.phase == .idle, result != nil, draft.isEmpty, !resolving {
                 FingersHint().transition(.blurReplace.combined(with: .offset(y: 6)))
             }
@@ -372,6 +383,20 @@ private struct BottomLines: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 760)
+    }
+}
+
+/// A hairline under the cue that fills over the current breath step, so you know how long
+/// to keep breathing in or out. Driven by the smooth step progress, never jumps.
+private struct StepProgress: View {
+    let state: SessionState
+    var body: some View {
+        let p = min(max(state.experience.stepProgress, 0), 1)
+        ZStack(alignment: .leading) {
+            Capsule().fill(.primary.opacity(0.15))
+            Capsule().fill(.primary.opacity(0.6)).frame(width: 120 * p)
+        }
+        .frame(width: 120, height: 2)
     }
 }
 

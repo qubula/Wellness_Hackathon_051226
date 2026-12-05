@@ -228,7 +228,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     // gradients. Modes: mesh (soft blobs), flame (rising curtains), ribbon (liquid bands), rings.
     if (psy > 0.01) {
         float r0 = length(p0);
-        float2 uv = p0 * (1.0 - 0.14 * (breath - 0.5) * breathAmp);
+        float2 uv = p0 * (1.0 - 0.08 * (breath - 0.5) * breathAmp);
         float2 fw = float2(vnoise(uv * 0.9 + float2(0.0, time * 0.04)),
                            vnoise(uv * 0.9 + float2(5.2, -time * 0.035))) - 0.5;
         float2 u2 = uv + warp * 0.7 * fw;
