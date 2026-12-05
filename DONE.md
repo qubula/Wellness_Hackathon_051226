@@ -42,3 +42,6 @@
 - 15:45 Swiss typography redesign (Claude Code), snapshot-checked.
 - 15:55 Judder root cause fixed (render-time breath smoothing), fingers-lifted pause (Claude Code). 636 tests green.
 - 16:06 Hold glitch: un-smoothed hold shimmer gain (click) + guessed hold length in haptics. Fixed, 639 tests green.
+- 16:30 Repo formatting pass (repo formatter, Kuba's go): README.md rewritten for the then-current v3 + adaptive product; 13 real screen renders from `tools/snapshots.sh` added as JPEGs in `docs/media/`; `docs/README.md` index completed; `docs/architecture.md` updated with a new data-flow diagram; `video/SCRIPT.md` + `STORYBOARD.md` marked as v1-era drafts.
+- 16:45 README media + report pass: `docs/media/logo.png` (cropped from the Focus screen) and `banner.jpg` (cropped from a 1080p session frame) above the title; animated `hero.gif` (9 s of a real breathing session from `film/breathe/` via ffmpeg); README restructured as a judge-facing report (why, philosophy, session walkthrough + gallery, design-decision story v1→v3→adaptive, technologies table, science, privacy, build/run, repo layout, credits).
+- ~17:00 Formatting branch merged into main (PR qubula/Repo-Writer); conflicts in WORKING.md/DONE.md resolved keeping main's product state plus the formatting entries.
