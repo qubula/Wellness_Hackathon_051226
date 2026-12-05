@@ -16,6 +16,7 @@ public enum CalmScore {
     public static func instantaneousHR(beatTimes: [TimeInterval]) -> [(time: TimeInterval, bpm: Double)] {
         var out: [(time: TimeInterval, bpm: Double)] = []
         out.reserveCapacity(max(0, beatTimes.count - 1))
+        guard beatTimes.count >= 2 else { return out }
         for i in 1..<beatTimes.count {
             let ibi = beatTimes[i] - beatTimes[i - 1]
             guard ibi > 0.2, ibi < 3.0 else { continue }
