@@ -1,13 +1,89 @@
 import Foundation
+import AVFoundation
 import SettleCore
 
-/// CameraPulse: webcam → face ROI → RGB means → POS → beat-to-beat BPM. Writes state.cameraPulse only.
-/// STUB: public API fixed by Claude Code so the app can wire it. Owner fills in the internals.
-/// See ARCHITECTURE.md (module table) and AGENTS.md for the rules.
+/// CameraPulse: webcam → Vision face ROI → mean RGB → POS → beat-to-beat BPM (S1, S5, S6).
+/// Writes `state.cameraPulse` only, always on the main actor. All frame processing runs on a
+/// private serial queue (`CapturePipeline`), never on the main thread.
+///
+/// Public API is fixed by the app wiring: `init()`, `start(state:clock:)`, `tick(state:)`, `stop()`.
 @MainActor
 public final class CameraPulse: SessionModule {
     public init() {}
-    public func start(state: SessionState, clock: SessionClock) {}
-    public func tick(state: SessionState) {}
-    public func stop() {}
+
+    /// S6: raw per-frame hook, called on the main actor for every camera frame.
+    /// `SessionRecorder` records these samples (never video); `ReplayMode` feeds them back
+    /// through `processor`, so replay runs exactly the same processing code.
+    public var onRawSample: ((CameraRawSample) -> Void)?
+
+    /// The pure, camera-free processing chain (RGB samples in → PulseReading out).
+    /// Public so ReplayMode can drive it with recorded `CameraRawSample`s.
+    /// Thread-safe (internal lock), so it is safe to call from the capture queue.
+    nonisolated(unsafe) public let processor = PulseProcessor()
+
+    private let capture = CapturePipeline()
+    private weak var state: SessionState?
+    private var clock: SessionClock?
+    private var lastWritten: PulseReading?
+    // Benign-race flag: worst case the one-time log prints twice.
+    nonisolated(unsafe) private var loggedPermissionFailure = false
+
+    public func start(state: SessionState, clock: SessionClock) {
+        self.state = state
+        self.clock = clock
+        capture.clockProvider = { [weak clock] in clock?.now ?? 0 }
+        capture.onSample = { [weak self] sample in self?.handleSample(sample) }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            capture.start()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                if granted {
+                    self?.capture.start()
+                } else {
+                    self?.logOnce("CameraPulse: camera permission denied; staying idle.")
+                }
+            }
+        case .denied, .restricted:
+            logOnce("CameraPulse: camera access denied/restricted; staying idle.")
+        @unknown default:
+            capture.start()
+        }
+    }
+
+    public func tick(state: SessionState) {
+        // No frames arriving (camera stalled / busy): still decay quality and drop bpm after
+        // ~3 s so the session never stalls. Cheap; the processor is lock-protected.
+        guard let now = clock?.now else { return }
+        write(processor.heartbeat(now: now), to: state)
+    }
+
+    public func stop() {
+        capture.stop()
+    }
+
+    // MARK: internals
+
+    /// Runs on the capture queue: feeds the thread-safe processor, then hops to the main actor
+    /// to write state and call the raw-sample hook.
+    nonisolated private func handleSample(_ sample: CameraRawSample) {
+        let reading = processor.addSample(sample)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.onRawSample?(sample)
+            if let state = self.state { self.write(reading, to: state) }
+        }
+    }
+
+    private func write(_ reading: PulseReading, to state: SessionState) {
+        guard lastWritten != reading else { return } // avoid redraws when nothing changed
+        lastWritten = reading
+        state.cameraPulse = reading
+    }
+
+    nonisolated private func logOnce(_ message: String) {
+        guard !loggedPermissionFailure else { return }
+        loggedPermissionFailure = true
+        print(message)
+    }
 }

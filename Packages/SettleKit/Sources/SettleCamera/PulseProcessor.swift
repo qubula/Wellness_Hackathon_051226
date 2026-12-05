@@ -1,0 +1,544 @@
+import Foundation
+import SettleCore
+
+/// Tuning parameters of `PulseProcessor`. All public so tests, tuning and ReplayMode can
+/// adjust them without touching the algorithm.
+public struct PulseProcessorConfig: Sendable {
+    /// Uniform internal processing grid (Hz). Raw samples are resampled onto it by timestamp,
+    /// so any input rate (live ~30 fps camera, recorded replay) works unchanged.
+    public var internalSampleRate: Double = 30
+    /// POS sliding window (Wang et al. 2017 use ~1.6 s).
+    public var posWindowSeconds: Double = 1.6
+    /// Band-pass edges in Hz: 0.7 Hz = 42 bpm, 3.0 Hz = 180 bpm.
+    public var bandLowHz: Double = 0.7
+    public var bandHighHz: Double = 3.0
+    /// Beat-detection grid (Hz). The filtered signal is upsampled to this rate with
+    /// Catmull-Rom interpolation, then peaks are refined by parabolic interpolation.
+    public var upsampleRate: Double = 250
+    /// Minimum spacing between two accepted peaks (max detectable rate ~182 bpm).
+    public var refractorySeconds: Double = 0.33
+    /// Valid beat-to-beat interval range (s): 40–182 bpm.
+    public var minIntervalSeconds: Double = 0.33
+    public var maxIntervalSeconds: Double = 1.5
+    /// bpm = 60 / median of the last (up to) N valid intervals.
+    public var medianIntervals: Int = 5
+    /// Intervals further than this fraction from the running median are rejected as outliers.
+    public var outlierFraction: Double = 0.25
+    /// FFT sanity/quality window (s) and cadence.
+    public var fftWindowSeconds: Double = 10
+    public var fftMinSeconds: Double = 4
+    public var fftEverySeconds: Double = 0.5
+    public var fftLength: Int = 1024
+    /// SNR: power within ±this Hz of the HR peak (and its 2nd harmonic) vs the rest of the band.
+    public var snrHalfWidthHz: Double = 0.15
+    /// SNR (dB) mapping to quality 0...1.
+    public var snrLowDb: Double = 3
+    public var snrHighDb: Double = 12
+    /// FFT-vs-beat BPM agreement: free difference (bpm) before quality starts dropping, and the
+    /// difference at which quality reaches 0. Generous, because the ~10 s FFT of a frequency-
+    /// modulated (RSA) carrier smears across sidebands.
+    public var agreeFreeBpm: Double = 5
+    public var agreeZeroBpm: Double = 12
+    /// Time constant (s) of the slow EMA behind `smoothedBPM` (S3 heartbeat).
+    public var smoothTauSeconds: Double = 6
+    /// Confidence gate: quality must stay >= this for `confidenceSeconds` with >= `minBeats`
+    /// beats before `bpm` is published (nil until then).
+    public var confidenceQuality: Double = 0.5
+    public var confidenceSeconds: Double = 5
+    public var minBeats: Int = 6
+    /// Face lost: quality decays linearly to 0 over this many seconds and `bpm` goes nil after it.
+    public var faceLostSeconds: Double = 3
+    /// `beatTimes` keeps the last this many seconds.
+    public var beatWindowSeconds: Double = 60
+    /// roiMotion value that maps to motion quality 0.
+    public var motionFullScale: Double = 0.10
+    /// Quality term used before the first FFT result exists (below the confidence threshold,
+    /// so it can never unlock bpm on its own).
+    public var qualityBeforeFFT: Double = 0.4
+    /// Source stamped into the produced PulseReading (.camera live, .replay in ReplayMode).
+    public var source: PulseSource = .camera
+
+    public init() {}
+}
+
+/// The pure, camera-free rPPG processing chain: `CameraRawSample`s in → `PulseReading` out.
+///
+/// Pipeline: resample onto a uniform grid → POS (Wang, den Brinker, Stuijk, de Haan 2017) over a
+/// 1.6 s sliding window → 4th-order Butterworth band-pass 0.7–3 Hz → beat detection on the signal
+/// upsampled to 250 Hz (refractory 0.33 s, adaptive threshold, parabolic peak refinement) →
+/// bpm from the median of the last ~5 valid beat-to-beat intervals (S1). A ~10 s vDSP FFT is used
+/// only as a quality/sanity check (SNR + agreement with the beat BPM).
+///
+/// `CameraPulse` feeds live camera frames through this; `ReplayMode` feeds recorded samples
+/// through exactly the same code. Thread-safe (internal lock): it is called from the camera
+/// queue and from the main actor (tick/heartbeat).
+public final class PulseProcessor {
+    public let config: PulseProcessorConfig
+
+    private let lock = NSLock()
+
+    // MARK: raw → uniform grid
+    private var prevRaw: CameraRawSample?
+    private var nextGridT: Double = 0
+    private var gridDirty = true
+
+    // MARK: signal buffers (uniform grid)
+    private var gridT: [Double] = []
+    private var gridR: [Double] = []
+    private var gridG: [Double] = []
+    private var gridB: [Double] = []
+    private var bandpass: BandPassFilter
+    private var filtT: [Double] = []
+    private var filtY: [Double] = []
+
+    // MARK: upsampled (250 Hz) buffer for beat detection
+    private var up: [Double] = []
+    private var upStartT: Double = 0
+    private var upNextT: Double = 0
+    private var upInitialized = false
+    private var nextCandidate = 0
+    private var upMean = 0.0
+    private var upStd = 0.0
+
+    // MARK: beats
+    private var beats: [TimeInterval] = []
+    private var peakHeights: [Double] = []
+    private var validIntervals: [Double] = []
+    private var lastBeatT: Double?
+    private var beatBpm: Double?
+    private var bpmEffT: Double?
+
+    // MARK: FFT quality check
+    private let fft: RealFFT
+    private var lastFftT: Double = -1e9
+    private var fftBpm: Double?
+    private var snrDb: Double?
+
+    // MARK: quality / confidence
+    private var lastFaceT: Double?
+    private var lastRoiMotion = 0.0
+    private var confTime = 0.0
+    private var confident = false
+    private var smoothedBpm: Double?
+    private var lastAssembleT: Double?
+    private var current: PulseReading
+
+    public init(config: PulseProcessorConfig = PulseProcessorConfig()) {
+        self.config = config
+        bandpass = BandPassFilter(lowHz: config.bandLowHz, highHz: config.bandHighHz,
+                                  sampleRate: config.internalSampleRate)
+        fft = RealFFT(length: config.fftLength)
+        current = PulseReading(source: config.source)
+    }
+
+    // MARK: public API
+
+    /// Feed one raw sample (any thread). Returns the current reading.
+    @discardableResult
+    public func addSample(_ sample: CameraRawSample) -> PulseReading {
+        lock.lock()
+        defer { lock.unlock() }
+        if !sample.faceFound {
+            // Face lost: do not feed the signal chain, just track time so quality decays
+            // and bpm goes nil after ~3 s (assemble handles it).
+            prevRaw = sample
+            if let lft = lastFaceT, sample.t - lft > 0.5 { gridDirty = true }
+            lastRoiMotion = sample.roiMotion
+            return assemble(now: sample.t)
+        }
+        lastFaceT = sample.t
+        lastRoiMotion = sample.roiMotion
+        let fs = config.internalSampleRate
+        if gridDirty || prevRaw == nil || sample.t - (prevRaw?.t ?? .greatestFiniteMagnitude) > 0.5 {
+            // Start-up or a gap (e.g. face was lost): resync the uniform grid.
+            clearSignal()
+            gridDirty = false
+            prevRaw = sample
+            pushGrid(t: sample.t, r: sample.r, g: sample.g, b: sample.b)
+            nextGridT = sample.t + 1.0 / fs
+        } else {
+            let p = prevRaw!
+            prevRaw = sample
+            let dt = sample.t - p.t
+            if dt > 0 {
+                while nextGridT <= sample.t {
+                    let u = (nextGridT - p.t) / dt
+                    pushGrid(t: nextGridT,
+                             r: p.r + (sample.r - p.r) * u,
+                             g: p.g + (sample.g - p.g) * u,
+                             b: p.b + (sample.b - p.b) * u)
+                    nextGridT += 1.0 / fs
+                }
+            }
+        }
+        return assemble(now: sample.t)
+    }
+
+    /// Called from `tick` when no frames arrive (camera stalled): advances the decay timers.
+    @discardableResult
+    public func heartbeat(now: TimeInterval) -> PulseReading {
+        lock.lock()
+        defer { lock.unlock() }
+        return assemble(now: now)
+    }
+
+    /// The last produced reading.
+    public var reading: PulseReading {
+        lock.lock()
+        defer { lock.unlock() }
+        return current
+    }
+
+    /// Session-clock time the published bpm effectively refers to (middle of the interval
+    /// window). Exposed for tests / CalmScore alignment; nil while bpm is nil.
+    public var bpmEffectiveTime: Double? {
+        lock.lock()
+        defer { lock.unlock() }
+        return bpmEffT
+    }
+
+    public func reset() {
+        lock.lock()
+        defer { lock.unlock() }
+        clearSignal()
+        beats.removeAll()
+        peakHeights.removeAll()
+        validIntervals.removeAll()
+        lastBeatT = nil
+        beatBpm = nil
+        bpmEffT = nil
+        fftBpm = nil
+        snrDb = nil
+        lastFftT = -1e9
+        lastFaceT = nil
+        lastRoiMotion = 0
+        confTime = 0
+        confident = false
+        smoothedBpm = nil
+        lastAssembleT = nil
+        prevRaw = nil
+        gridDirty = true
+        current = PulseReading(source: config.source)
+    }
+
+    // MARK: grid + POS + filter
+
+    private func pushGrid(t: Double, r: Double, g: Double, b: Double) {
+        gridT.append(t); gridR.append(r); gridG.append(g); gridB.append(b)
+        let cap = Int(13.0 * config.internalSampleRate) + 8
+        if gridT.count > cap {
+            let k = gridT.count - cap
+            gridT.removeFirst(k); gridR.removeFirst(k); gridG.removeFirst(k); gridB.removeFirst(k)
+        }
+        guard let h = posLastSample() else { return }
+        let y = bandpass.process(h)
+        filtT.append(t); filtY.append(y)
+        if filtT.count > cap {
+            let k = filtT.count - cap
+            filtT.removeFirst(k); filtY.removeFirst(k)
+        }
+        upsampleAndDetect(newFilteredT: t)
+    }
+
+    /// POS projection (Wang et al. 2017) over the last `posWindowSeconds` of the raw RGB trace,
+    /// evaluated at the newest sample. Returns nil until the window is full or on black frames.
+    private func posLastSample() -> Double? {
+        let fs = config.internalSampleRate
+        let w = max(8, Int(config.posWindowSeconds * fs + 0.5))
+        let n = gridR.count
+        guard n >= w else { return nil }
+        let i0 = n - w
+        var mR = 0.0, mG = 0.0, mB = 0.0
+        for i in i0..<n { mR += gridR[i]; mG += gridG[i]; mB += gridB[i] }
+        mR /= Double(w); mG /= Double(w); mB /= Double(w)
+        if mR < 1e-6 || mG < 1e-6 || mB < 1e-6 { return nil } // invalid / black frame
+        var s1 = [Double](repeating: 0, count: w)
+        var s2 = [Double](repeating: 0, count: w)
+        for k in 0..<w {
+            let i = i0 + k
+            // temporal normalisation: Cn(t) = C(t)/mean(C) - 1
+            let rn = gridR[i] / mR - 1, gn = gridG[i] / mG - 1, bn = gridB[i] / mB - 1
+            s1[k] = gn - bn                 // S1 = G - B
+            s2[k] = gn + bn - 2.0 * rn      // S2 = G + B - 2R
+        }
+        let sd1 = stddev(s1), sd2 = stddev(s2)
+        let alpha = sd2 > 1e-12 ? sd1 / sd2 : 1.0   // alpha = sigma(S1)/sigma(S2)
+        return s1[w - 1] + alpha * s2[w - 1]        // h = S1 + alpha * S2
+    }
+
+    private func clearSignal() {
+        gridT.removeAll(); gridR.removeAll(); gridG.removeAll(); gridB.removeAll()
+        bandpass.reset()
+        filtT.removeAll(); filtY.removeAll()
+        up.removeAll()
+        upStartT = 0; upNextT = 0; upInitialized = false; nextCandidate = 0
+        upMean = 0; upStd = 0
+        // Beats/intervals are kept on purpose: the interval range check rejects gaps > 1.5 s.
+    }
+
+    // MARK: upsampling + beat detection (S1)
+
+    private func upsampleAndDetect(newFilteredT: Double) {
+        let upFs = config.upsampleRate
+        let r = max(1, Int(config.refractorySeconds * upFs + 0.5))
+        if !upInitialized {
+            upInitialized = true
+            upStartT = newFilteredT + 1.0 / upFs
+            upNextT = upStartT
+        }
+        while upNextT <= newFilteredT {
+            up.append(catmullRom(upNextT))
+            upNextT += 1.0 / upFs
+        }
+        // Trim, but never past the already-processed peak-detection cursor.
+        let upCap = Int(14.0 * upFs)
+        if up.count > upCap {
+            let k = min(up.count - upCap, max(0, nextCandidate - r))
+            if k > 0 {
+                up.removeFirst(k)
+                upStartT += Double(k) / upFs
+                nextCandidate -= k
+            }
+        }
+        // A peak can only be final once 0.33 s of future context exists (detection latency).
+        while nextCandidate + r < up.count {
+            let i = nextCandidate
+            if isPeak(i, r: r) {
+                acceptBeat(i)
+                nextCandidate = i + r + 1
+            } else {
+                nextCandidate = i + 1
+            }
+        }
+    }
+
+    /// Catmull-Rom interpolation of the filtered signal at time `t` (250 Hz grid).
+    private func catmullRom(_ t: Double) -> Double {
+        let n = filtT.count
+        guard n >= 4 else { return filtY.last ?? 0 }
+        let fs = config.internalSampleRate
+        var i = Int((t - filtT[0]) * fs) + 1
+        i = max(1, min(n - 3, i))
+        let t1 = filtT[i], t2 = filtT[i + 1]
+        let dt = t2 - t1
+        let u = dt > 0 ? (t - t1) / dt : 0
+        let p0 = filtY[i - 1], p1 = filtY[i], p2 = filtY[i + 1], p3 = filtY[i + 2]
+        return 0.5 * ((2.0 * p1)
+                      + (-p0 + p2) * u
+                      + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u * u
+                      + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u * u * u)
+    }
+
+    private func isPeak(_ i: Int, r: Int) -> Bool {
+        let x = up[i]
+        guard x > upMean + 0.5 * upStd else { return false }          // adaptive threshold
+        if peakHeights.count >= 4 {                                    // relative to recent peaks
+            let recent = Array(peakHeights.suffix(8)).sorted()
+            guard x > 0.5 * recent[recent.count / 2] else { return false }
+        }
+        let lo = max(0, i - r)
+        for j in lo..<i { if up[j] > x { return false } }
+        let hi = min(up.count - 1, i + r)
+        for j in (i + 1)...hi { if up[j] >= x { return false } }
+        return true
+    }
+
+    private func acceptBeat(_ i: Int) {
+        let y1 = up[i]
+        // Parabolic (sub-sample) peak refinement.
+        var delta = 0.0
+        if i > 0 && i + 1 < up.count {
+            let y0 = up[i - 1], y2 = up[i + 1]
+            let den = y0 - 2.0 * y1 + y2
+            if den < 0 { delta = max(-0.5, min(0.5, 0.5 * (y0 - y2) / den)) }
+        }
+        let tBeat = upStartT + (Double(i) + delta) / config.upsampleRate
+        beats.append(tBeat)
+        if beats.count > 4000 { beats.removeFirst(2000) }
+        peakHeights.append(y1)
+        if peakHeights.count > 8 { peakHeights.removeFirst() }
+
+        if let last = lastBeatT {
+            let dt = tBeat - last
+            if dt >= config.minIntervalSeconds && dt <= config.maxIntervalSeconds {
+                let med = median(validIntervals) ?? dt
+                if abs(dt - med) <= config.outlierFraction * med {
+                    validIntervals.append(dt)
+                    if validIntervals.count > config.medianIntervals + 2 { validIntervals.removeFirst() }
+                    let recent = Array(validIntervals.suffix(config.medianIntervals))
+                    if let m = median(recent), m > 0 {
+                        beatBpm = 60.0 / m
+                        // Effective time of the estimate: calibrated empirically on a
+                        // 0.1 Hz-modulated synthetic HR — the median of the last ~5 intervals
+                        // tracks the HR about 2.75 intervals back.
+                        bpmEffT = tBeat - 2.75 * m
+                    }
+                }
+            }
+        }
+        lastBeatT = tBeat
+    }
+
+    // MARK: FFT quality / sanity check
+
+    private func updateUpStats() {
+        let n = min(up.count, Int(10.0 * config.upsampleRate))
+        guard n > 10 else { return }
+        let start = up.count - n
+        var m = 0.0
+        for i in start..<up.count { m += up[i] }
+        m /= Double(n)
+        var v = 0.0
+        for i in start..<up.count { let d = up[i] - m; v += d * d }
+        upMean = m
+        upStd = sqrt(v / Double(n))
+    }
+
+    private func runFFT(now: Double) {
+        let fs = config.internalSampleRate
+        let n = min(Int(config.fftWindowSeconds * fs + 0.5), filtY.count)
+        guard n >= max(8, Int(config.fftMinSeconds * fs + 0.5)) else { return }
+        let start = filtY.count - n
+        var buf = [Double](repeating: 0, count: config.fftLength)
+        for k in 0..<n {
+            let w = 0.5 - 0.5 * cos(2.0 * .pi * Double(k) / Double(n)) // Hann
+            buf[k] = filtY[start + k] * w
+        }
+        let mags = fft.magnitudeSquared(buf)
+        guard mags.count >= 4 else { return }
+        let binHz = fs / Double(config.fftLength)
+        let kLo = max(1, Int(ceil(config.bandLowHz / binHz)))
+        let kHi = min(mags.count - 2, Int(floor(config.bandHighHz / binHz)))
+        guard kHi > kLo else { return }
+        var bestK = kLo, bestM = mags[kLo]
+        for k in kLo...kHi where mags[k] > bestM { bestM = mags[k]; bestK = k }
+        // Power-weighted centroid around the max bin: robust when the carrier is frequency-
+        // modulated (RSA), where the max bin can jump between sidebands.
+        let halfBins = max(1, Int(round(config.snrHalfWidthHz / binHz)))
+        var num = 0.0, den = 0.0
+        for k in max(kLo, bestK - halfBins)...min(kHi, bestK + halfBins) {
+            num += Double(k) * binHz * mags[k]
+            den += mags[k]
+        }
+        var fPeak = den > 0 ? num / den : Double(bestK) * binHz
+        // Parabolic refinement on the log-magnitude around the max bin.
+        let a = log(mags[bestK - 1] + 1e-12), b = log(mags[bestK] + 1e-12), c = log(mags[bestK + 1] + 1e-12)
+        let den2 = a - 2.0 * b + c
+        if den2 < 0 {
+            let d = 0.5 * (a - c) / den2
+            if abs(d) <= 1 { fPeak = (Double(bestK) + d) * binHz }
+        }
+        fftBpm = 60.0 * fPeak
+        func powerAround(_ centerK: Double) -> Double {
+            let c = Int(round(centerK))
+            var p = 0.0
+            for k in max(kLo, c - halfBins)...min(kHi, c + halfBins) { p += mags[k] }
+            return p
+        }
+        var pSig = powerAround(Double(bestK))
+        if 2.0 * fPeak <= config.bandHighHz { pSig += powerAround(2.0 * Double(bestK)) } // harmonic
+        var pAll = 0.0
+        for k in kLo...kHi { pAll += mags[k] }
+        let pNoise = max(pAll - pSig, 1e-12)
+        snrDb = 10.0 * log10(max(pSig, 1e-12) / pNoise)
+        lastFftT = now
+    }
+
+    // MARK: reading assembly
+
+    private func assemble(now: Double) -> PulseReading {
+        let dt = max(0, min(1.0, now - (lastAssembleT ?? now)))
+        lastAssembleT = now
+
+        if now - lastFftT >= config.fftEverySeconds {
+            runFFT(now: now)
+            updateUpStats()
+        }
+
+        let faceAge = lastFaceT.map { now - $0 } ?? .infinity
+        let facePresent = faceAge <= 1.0
+        let qFace = facePresent ? 1.0 : clamp01(1.0 - faceAge / config.faceLostSeconds)
+
+        let qSnr: Double
+        if let snr = snrDb {
+            qSnr = clamp01((snr - config.snrLowDb) / (config.snrHighDb - config.snrLowDb))
+        } else {
+            qSnr = config.qualityBeforeFFT
+        }
+
+        let qAgree: Double
+        if let f = fftBpm, let b = beatBpm {
+            qAgree = clamp01(1.0 - max(0, abs(f - b) - config.agreeFreeBpm) / (config.agreeZeroBpm - config.agreeFreeBpm))
+        } else {
+            qAgree = 1.0
+        }
+
+        let qMotion = clamp01(1.0 - lastRoiMotion / config.motionFullScale)
+
+        let quality = clamp01(qSnr * qFace * qMotion * qAgree)
+
+        if quality >= config.confidenceQuality {
+            confTime += dt
+        } else {
+            confTime = 0
+        }
+        if confTime >= config.confidenceSeconds && beats.count >= config.minBeats {
+            confident = true
+        }
+        let faceLostLong = !facePresent && faceAge > config.faceLostSeconds
+        if faceLostLong {
+            confident = false
+            confTime = 0
+        }
+
+        let bpm: Double? = (confident && !faceLostLong) ? beatBpm : nil
+        if let b = bpm {
+            if smoothedBpm == nil {
+                smoothedBpm = b
+            } else {
+                smoothedBpm! += (b - smoothedBpm!) * min(1.0, dt / config.smoothTauSeconds)
+            }
+        }
+        // else: keep the last smoothedBPM (S3 heartbeat must not stall when the face is lost).
+
+        let cutoff = now - config.beatWindowSeconds
+        var beatTimes: [TimeInterval] = []
+        for b in beats where b >= cutoff { beatTimes.append(b) }
+
+        current = PulseReading(bpm: bpm, smoothedBPM: smoothedBpm, beatTimes: beatTimes,
+                               quality: quality, source: config.source)
+        return current
+    }
+
+    // MARK: small helpers
+
+    /// Debug helper for tests (internal, not public API).
+    func debugSnapshot() -> (grid: Int, filt: Int, filtTail: [Double], up: Int, upTail: [Double],
+                             beatBpm: Double?, fftBpm: Double?, snrDb: Double?, confTime: Double,
+                             upMean: Double, upStd: Double, lastBeat: Double?, effT: Double?) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (gridT.count, filtT.count, Array(filtY.suffix(10)), up.count, Array(up.suffix(10)),
+                beatBpm, fftBpm, snrDb, confTime, upMean, upStd, lastBeatT, bpmEffT)
+    }
+
+    private func clamp01(_ x: Double) -> Double { max(0, min(1, x)) }
+
+    private func stddev(_ v: [Double]) -> Double {
+        guard v.count > 1 else { return 0 }
+        var m = 0.0
+        for x in v { m += x }
+        m /= Double(v.count)
+        var s = 0.0
+        for x in v { let d = x - m; s += d * d }
+        return sqrt(s / Double(v.count - 1))
+    }
+
+    private func median(_ v: [Double]) -> Double? {
+        guard !v.isEmpty else { return nil }
+        let s = v.sorted()
+        let m = s.count / 2
+        if s.count % 2 == 1 { return s[m] }
+        return 0.5 * (s[m - 1] + s[m])
+    }
+}
