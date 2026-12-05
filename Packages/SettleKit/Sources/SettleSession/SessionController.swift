@@ -86,12 +86,13 @@ public final class SessionController {
                     onFinish?(state)
                 }
             }
-            if newPhase == .breathing || newPhase == .closing {
-                state.breath = pacer.state(at: elapsed - SessionTimeline.calibrateEnd)
-            } else if newPhase == .calibrating {
-                // Gentle idle swell while we find the pulse: tiny, slow, not a breath cue.
-                let p = 0.12 + 0.06 * sin(elapsed * 2 * .pi / 8)
-                state.breath = BreathState(phase: p)
+            // DECISION (Claude Code, audit): breathe from second 0. A 30 s still sphere while
+            // calibrating read as "broken". 30 s is a whole number of 10 s cycles, so the phase at
+            // 30 s is identical to before and CalmScore's cycle alignment still holds.
+            if newPhase != .summary {
+                var b = pacer.state(at: elapsed)
+                b.cycle = Int((elapsed - SessionTimeline.calibrateEnd) / pacer.period)
+                state.breath = b
             }
         }
 

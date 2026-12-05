@@ -55,6 +55,7 @@ final class AppModel {
         controller.boot()
         // Launch with `--test-panel` to open the test panel immediately.
         if CommandLine.arguments.contains("--test-panel") { state.debugVisible = true }
+        if CommandLine.arguments.contains("--auto-start") { start() }
     }
 
     func start() {
