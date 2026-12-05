@@ -20,5 +20,5 @@ Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `W
 10. If something is ambiguous, pick the simplest option that keeps the live demo working, and leave a `// DECISION:` comment explaining it.
 11. Only edit files in modules you own (see `TASKS.md`). Shared contracts live in `SettleCore`. You may add fields, but don't rename or remove them without telling Claude Code.
 12. Layout: thin Xcode app in `App/` + local Swift package `Packages/SettleKit` (one target per module). Build and test a module with `swift build` / `swift test` in `Packages/SettleKit`.
-13. Claude Code owns everything the user sees and hears (sphere, UI, motion, sound tuning, final integration).
+13. **Claude Code directs, Mistral builds** (Kuba, 12:00). Claude Code writes specs, launches Mistral agents in parallel (`mistral/mistral-large-4#high`), reviews, merges, wires modules into `AppModel`, and sets the look and sound. Claude Code only writes code itself for integration glue and fixes under ~10 lines. Everything else goes to a Mistral agent. Speed comes from parallel agents with clear, non-overlapping file ownership.
 14. Hard non-goals: see `BRIEF.md` §4 (no network or LLM in the live loop, no medical claims, no flicker).
