@@ -16,3 +16,4 @@
 - 12:15 Video script (2:30, 12 scenes, 252 words VO) + storyboard + 13-min shot list in `video/` (Mistral).
 - 12:20 README (pitch, diagram, evidence table with DOIs, credits, privacy, build/run, limits, disclaimer), LICENSE (MIT), docs index + architecture (Mistral). Reviewed: wording within the evidence tiers.
 - 12:25 M5 summary merged (Mistral). Kuba: product first. Video/README drafts parked, presentation work stops until the build is settled.
+- 12:30 Intent picker approved. Launched the Mistral intent agent.

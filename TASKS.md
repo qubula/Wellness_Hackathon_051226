@@ -14,5 +14,6 @@ Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents ru
 | `SignalFusion`, `CalmScore`, `Tuner` | `SettleFusion`, `SettleCalm`, `SettleTuner` | Mistral (logic agent) | done | M3–M4 |
 | `SessionRecorder` + `ReplayMode` | `SettleRecording` | Mistral (recorder agent) | done, wired | M2–M7 |
 | Test panel (`DebugOverlay`, `HealthMonitor`) + tap-along | `App/Settle/Debug` | Claude Code | done | M2 |
+| Intent picker + colour-state presets + on-device resolver | `App/Settle/Intent`, `SettleCore/Presets.swift` | Mistral (intent agent) | doing | M6 |
 | Repo docs / README / LICENSE | `README.md`, `docs/` | Mistral (repo agent) | parked (draft, redo after build) | end |
 | Video script, storyboard, shot list | `video/` | Mistral (video agent) | parked (draft, redo after build) | end |

@@ -12,10 +12,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Kuba's proposals
 
-- [ ] **Intent picker**: before the session, the start screen shows 3–4 suggestion chips at the top (Relax, Focus, Energise, …) plus a type box ("what do you need?"). The choice sets the session's colour family from `inspo/color-states.json`. *How:* typed text → one of the 7 states, using Apple's on-device Foundation Models (guided generation, returns one state + a short reason), with alias keyword matching as an instant fallback. The tuner then tries 4 variations within that colour family. *Cost:* ~45 min. *Risk:* adds a step before "fingers down" (brief §4 said no modes/onboarding). Keep it one screen, optional, skippable by just resting fingers.
-  - **→**
-- [ ] **Colour states as presets**: build the 4 tuner presets per state from your `inspo/color-states.json` palettes (primary = sphere core, accent = rim/glow). Background colours stay black, because the sphere needs a dark room. *Cost:* ~15 min. *Risk:* none. Shown as design, never as a claim that colours change your state (evidence tier: weak).
-  - **→**
+- (none open)
 
 ## AI proposals
 
@@ -40,6 +37,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Next (agreed)
 
+- Intent picker (chips + type box) and colour states as presets (Kuba, 12:30). Being built by Mistral. Defaults until you say otherwise: on-device model + keyword fallback, and breathing stays 4 s in / 6 s out for every intent (both still open under AI proposals).
 - Tactic: Claude Code directs, Mistral builds (AGENTS.md rule 13). Claude Code specs, reviews, merges and wires. Mistral agents run in parallel.
 - Reference heart rate = tap-along: debug overlay (⌥⌘D), Space on each felt beat.
 - All review proposals (P1–P6, S1–S7, C1–C10) are in [Architecture](ARCHITECTURE.md).
