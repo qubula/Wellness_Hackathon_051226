@@ -10,6 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
+- [ ] **Merge into main?** `main` on GitHub has new commits from elsewhere (likely the README work), so my push to `main` was rejected. My work is pushed to `Qubula/bristleworm`. Should I merge `origin/main` into my branch and push both (no force)?
+  - **→** 
 - [ ] **Hold glitch: fixed?** Two causes found and fixed: the sound jumped in level at the start and end of every hold (audible click), and the trackpad ticks used a guessed hold length (mistimed ticks). Visual steps are proven stable by a new test. If it still glitches: is it sound, the fingers (haptics), or the picture?
   - **→** 
 
