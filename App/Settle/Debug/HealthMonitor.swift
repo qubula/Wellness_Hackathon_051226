@@ -95,7 +95,7 @@ final class HealthMonitor: SessionModule {
             "trackpadListening": trackpadListening, "trackpadRate": trackpadRate, "fingers": s.touch.fingerCount,
             "fingersDown": s.touch.fingersDown, "pressure": s.touch.pressure, "rawPressure": rawPressure,
             "soundRunning": soundRunning, "tuner": "\(s.tuner.activePreset) \(s.tuner.status.rawValue)",
-            "taps": s.tapTimes.count, "breath": s.breath.phase, "breathCycle": s.breath.cycle, "debugVisible": s.debugVisible, "intent": s.intent.rawValue,
+            "taps": s.tapTimes.count, "breath": s.breath.phase, "breathCycle": s.breath.cycle, "debugVisible": s.debugVisible, "intent": s.intent.rawValue, "eyeOpen": s.eyes.opennessNorm ?? -1, "blinkRate": s.eyes.blinkRate, "perclos": s.eyes.perclos, "eyeQ": s.eyes.quality, "body": s.body.label.rawValue, "arousal": s.body.arousal, "drowsy": s.body.drowsiness, "align": s.body.goalAlignment, "adaptLog": s.adapt.log.count,
         ]
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Settle")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
