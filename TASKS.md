@@ -8,10 +8,10 @@ Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents ru
 | Shared contracts, state, clock, presets | `SettleCore` | Claude Code | done (v1) | M1 |
 | `SessionController` + `BreathPacer` (4 s in / 6 s out) | `SettleSession` | Claude Code | done (v1) | M1 |
 | App shell, `SphereView`, `SessionUI` | `App/Settle` | Claude Code | doing | M1 → M6 |
-| `SoundEngine` | `SettleSound` | Mistral (sound agent), Claude Code tuning | doing | M1 |
+| `SoundEngine` | `SettleSound` | Mistral (sound agent), Claude Code tuning | done (tuning left) | M1 |
 | `CameraPulse` (+ camera-free `PulseProcessor` for replay) | `SettleCamera` | Mistral (camera agent) | doing | M2 |
-| `TrackpadSensor` (pulse timeboxed 45 min) | `SettleTrackpad` | Mistral (trackpad agent) | doing | M3 |
-| `SignalFusion`, `CalmScore`, `Tuner` | `SettleFusion`, `SettleCalm`, `SettleTuner` | Mistral (logic agent) | doing | M3–M4 |
+| `TrackpadSensor` (pulse timeboxed 45 min) | `SettleTrackpad` | Mistral (trackpad agent) | done (pressure scale to check live) | M3 |
+| `SignalFusion`, `CalmScore`, `Tuner` | `SettleFusion`, `SettleCalm`, `SettleTuner` | Mistral (logic agent) | done | M3–M4 |
 | `SessionRecorder` + `ReplayMode` | `SettleRecording` | Mistral (next wave, after camera raw-sample API) | todo | M2–M7 |
 | `DebugOverlay` + tap-along reference (Space = beat) | `App/Settle/Debug` | Mistral (next wave) | todo | M2 |
 | Repo docs / README | `README.md`, `docs/` | Mistral repo agent | todo | end |

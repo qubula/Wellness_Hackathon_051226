@@ -6,3 +6,4 @@
 - 11:20 Reference heart rate decided: tap-along in the debug overlay.
 - 11:25 SettleKit package: contracts, SessionState, swappable clock, presets, SessionController, BreathPacer (tested), module stubs + test targets. Launched 4 Mistral agents.
 - 11:31 App shell (Xcode, file-synced groups, sandbox off, camera usage string), sphere shader v0, session screens, summary v0, debug overlay v0 with tap-along. Swift compiles. Vendored OpenMultitouchSupport + deps under `Packages/Vendor` so builds never ask for GitHub credentials.
+- 11:40 Merged Mistral SoundEngine (11 tests), TrackpadSensor via vendored OMS (21 tests), Fusion/CalmScore/Tuner (30 tests). App builds and runs with them.
