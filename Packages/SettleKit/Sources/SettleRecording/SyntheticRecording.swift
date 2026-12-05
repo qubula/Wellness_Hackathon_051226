@@ -161,16 +161,16 @@ public enum SyntheticRecording {
                             tension: 0.2 + 0.05 * sin(2 * .pi * 0.3 * t))
     }
 
-    /// Mimics the Tuner's schedule (v3): 3 trials of 35 s from SessionTimeline.calibrateEnd
-    /// (order 0,1,2), then keeping the best (preset 2) from calibrateEnd + 105 s.
+    /// Mimics the Tuner's schedule (pivot C): 3 trials of 30 s from SessionTimeline.calibrateEnd
+    /// (order 0,1,2), then keeping the best (preset 2) from calibrateEnd + 90 s.
     /// statusText is always "" (v3: no user-facing tuner text).
     private static func tunerState(at t: Double) -> TunerState {
         let order = [0, 1, 2]
         let start = SessionTimeline.calibrateEnd
-        let settle = start + 3 * 35
+        let settle = start + 3 * 30
         if t < start { return TunerState() }
         if t < settle {
-            let idx = min(2, Int((t - start) / 35))
+            let idx = min(2, Int((t - start) / 30))
             var scores = [Double](repeating: .nan, count: 4)
             for i in 0..<idx where scores[order[i]].isNaN { scores[order[i]] = 2.0 + Double(i) }
             return TunerState(activePreset: order[idx], previousPreset: idx == 0 ? nil : order[idx - 1],

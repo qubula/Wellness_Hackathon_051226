@@ -65,8 +65,13 @@ public final class BodyStateEstimator: SessionModule {
         lastUpdate = now
         if !baselineReady {
             guard now >= SessionTimeline.calibrateEnd else { return }
-            computeBaseline()
+            computeBaseline(upTo: SessionTimeline.calibrateEnd)
             baselineReady = true
+        } else if state.phase == .breathing,
+                  state.elapsed < SessionTimeline.calibrateEnd + 25 {
+            // Pivot C: Arrive is only 10 s — refine the baseline with what's available during
+            // world 0 (median of everything so far).
+            computeBaseline(upTo: state.elapsed)
         }
         update(state: state, now: now)
     }
@@ -93,16 +98,15 @@ public final class BodyStateEstimator: SessionModule {
 
     // MARK: - Baseline (Arrive, first 20 s)
 
-    private func computeBaseline() {
-        let end = SessionTimeline.calibrateEnd
-        let hrs = hrBuf.filter { $0.t < end && $0.q >= 0.3 && !$0.bpm.isNaN }.map { $0.bpm }
+    private func computeBaseline(upTo: TimeInterval) {
+        let hrs = hrBuf.filter { $0.t < upTo && $0.q >= 0.3 && !$0.bpm.isNaN }.map { $0.bpm }
         baselineBPM = Self.median(hrs)
-        let ts = touchBuf.filter { $0.t < end && $0.fingers } // resting fingers only (audit fix)
+        let ts = touchBuf.filter { $0.t < upTo && $0.fingers } // resting fingers only (audit fix)
         if !ts.isEmpty {
             baselinePressure = Self.mean(ts.map { $0.pressure })
             baselineTension = Self.median0(ts.map { $0.tension })
         }
-        let es = eyeBuf.filter { $0.t < end && $0.e.quality > 0.3 }.map { $0.e }
+        let es = eyeBuf.filter { $0.t < upTo && $0.e.quality > 0.3 }.map { $0.e }
         if !es.isEmpty {
             baselineBlink = Self.mean(es.map { $0.blinkRate })
             baselineMotion = Self.mean(es.map { $0.headMotion })

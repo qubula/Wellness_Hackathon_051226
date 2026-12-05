@@ -128,8 +128,8 @@ public enum CalmScore {
 
     // MARK: - Session summary (before/after, C6)
 
-    /// Before/after numbers for the closing screen: start values from the first ~40 s of
-    /// breathing, end values from the last ~40 s before breathing ends (v3: 3-minute session,
+    /// Before/after numbers for the closing screen: start values from the first ~30 s of
+    /// breathing, end values from the last ~30 s before breathing ends (pivot-C timeline,
     /// windows derived from SessionTimeline). Also fills the experience
     /// fields: `breathsTaken` (defaults to breath cycles elapsed in the breathing window),
     /// `peakBPM` (max instantaneous HR while breathing) and `measuredRSA`.
@@ -145,7 +145,7 @@ public enum CalmScore {
                                       bodyStory: String = "",
                                       tensionBefore: Int? = nil,
                                       tensionAfter: Int? = nil) -> SessionSummary {
-        let window: TimeInterval = 40
+        let window: TimeInterval = 30
         let s0 = breathingStart, s1 = breathingStart + window
         let e0 = breathingEnd - window, e1 = breathingEnd
         let breathingSamples = instantaneousHR(beatTimes: beatTimes, from: s0, to: e1)

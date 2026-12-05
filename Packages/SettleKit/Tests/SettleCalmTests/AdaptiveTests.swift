@@ -268,7 +268,7 @@ final class AdaptiveTests: XCTestCase {
             state.now = t
             state.intent = .calm
             state.breath = BreathState(phase: 0.5, inhaleSeconds: 5, exhaleSeconds: 5,
-                                       cycle: t < 20 ? 0 : Int((t - 20) / 10))
+                                       cycle: t < SessionTimeline.calibrateEnd ? 0 : Int((t - SessionTimeline.calibrateEnd) / 10))
             state.pulse = PulseReading(bpm: nil, smoothedBPM: nil, beatTimes: [],
                                        quality: 0, source: .camera)
             state.eyes = deadEyes(t)
@@ -320,7 +320,7 @@ final class AdaptiveTests: XCTestCase {
                     : (t < SessionTimeline.breatheEnd ? .breathing : .closing)
                 state.elapsed = t; state.now = t; state.intent = .calm
                 state.breath = BreathState(phase: 0.5, inhaleSeconds: 5, exhaleSeconds: 5,
-                                           cycle: t < 20 ? 0 : Int((t - 20) / 10))
+                                           cycle: t < SessionTimeline.calibrateEnd ? 0 : Int((t - SessionTimeline.calibrateEnd) / 10))
                 var ctx = BeatCtx()
                 state.pulse = pulse(hr: { _ in 70 }, rsaAmp: 0, ctx: &ctx, t: t)
                 state.eyes = EyeReading(openness: 0.3, opennessNorm: 1, blinkRate: 15, perclos: 0.02,
