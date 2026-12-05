@@ -79,6 +79,8 @@ public struct ExperienceState: Sendable, Equatable {
     public var step: BreathStep = .inhale
     /// 0…1 progress within the current step.
     public var stepProgress: Double = 0
+    /// Real length of the current step in seconds (holds included). Use this for timing.
+    public var stepSeconds: Double = 0
     /// Increments on every step change (haptics/sound hook).
     public var stepCounter: Int = 0
     /// Chapter intensity × program visual energy, smoothed. 0…~1.1

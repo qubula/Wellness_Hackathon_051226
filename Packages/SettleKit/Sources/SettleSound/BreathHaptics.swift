@@ -83,7 +83,8 @@ public final class BreathHaptics: SessionModule {
 
         // Anticipation ticks in the last ~1.2 s of the step.
         guard active else { return }
-        let stepDur = Self.stepDuration(step: exp.step, breath: state.breath)
+        // Claude Code: use the real step length (holds were guessed before → mistimed ticks in holds).
+        let stepDur = exp.stepSeconds > 0 ? exp.stepSeconds : Self.stepDuration(step: exp.step, breath: state.breath)
         guard stepDur >= Self.minAnticipationStep else { return }
         let timeToTurn = (1 - min(max(exp.stepProgress, 0), 1)) * stepDur
         while anticipationStage < Self.anticipationOffsets.count,

@@ -39,3 +39,33 @@ final class BreathSmoothnessAuditTests: XCTestCase {
         }
     }
 }
+
+@MainActor
+final class StepStabilityAuditTests: XCTestCase {
+    /// The visible step (Hold / Breathe in / Breathe out) must never flicker back and forth.
+    func testStepsNeverFlipBack() {
+        for intent in SessionIntent.allCases {
+            let state = SessionState(); state.intent = intent; state.touch.fingersDown = true
+            let clock = ReplayClock()
+            let c = SessionController(state: state, clock: SwitchableClock(clock))
+            c.startSession(program: SessionProgram.forIntent(intent))
+            var history: [(Double, BreathStep)] = []
+            var t = 0.0
+            while t < 150 {
+                clock.now = t; c.tick()
+                state.world.timeInWorld += 1.0 / 60
+                if state.world.timeInWorld > 30, state.world.index < 3 {
+                    state.world.index += 1; state.world.timeInWorld = 0; state.world.finished = state.world.index >= 3
+                }
+                if state.phase == .breathing, history.last?.1 != state.experience.step {
+                    history.append((t, state.experience.step))
+                }
+                t += 1.0 / 60
+            }
+            // A step must last at least 0.5 s (no flip-flops).
+            for (a, b) in zip(history, history.dropFirst()) {
+                XCTAssertGreaterThan(b.0 - a.0, 0.5, "\(intent): \(a.1)→\(b.1) after only \(b.0 - a.0)s at \(a.0)s")
+            }
+        }
+    }
+}

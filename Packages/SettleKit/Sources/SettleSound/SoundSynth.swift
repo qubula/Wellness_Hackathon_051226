@@ -148,6 +148,8 @@ final class SoundSynth {
     private var partnerPhase: Double = 0
     private var partnerGainSm: Double = 0
     private var shimmerPhase: Double = 0
+    /// Hold shimmer depth, smoothed per sample (was a hard jump at every hold → audible click).
+    private var holdShimmerSm: Double = 0.05
     private var shimmerGainSm: Double = 0
     private var offsetSm: Double = 0
 
@@ -319,6 +321,7 @@ final class SoundSynth {
             coherenceSm += (min(max(p.coherence, 0), 1) - coherenceSm) * coherenceCoef
             offsetSm += (min(max(p.soundBrightnessOffset, -0.2), 0.2) - offsetSm) * layerCoef
             shimmerGainSm += ((shimmerOn ? 1 : 0) - shimmerGainSm) * coherenceCoef
+            holdShimmerSm += (shimmer - holdShimmerSm) * layerCoef
 
             lfo1Phase += lfo1Rate / sr; if lfo1Phase >= 1 { lfo1Phase -= 1 }
             lfo2Phase += lfo2Rate / sr; if lfo2Phase >= 1 { lfo2Phase -= 1 }
@@ -344,7 +347,7 @@ final class SoundSynth {
                 var ph = voices[v].phase + voiceFreqs[v] / sr
                 ph -= floor(ph)
                 voices[v].phase = ph
-                let g = voices[v].gain * padScale * (1 + shimmer * lfo1 + 0.6 * shimmer * lfo2)
+                let g = voices[v].gain * padScale * (1 + holdShimmerSm * lfo1 + 0.6 * holdShimmerSm * lfo2)
                 let s = sin(2 * .pi * ph) + h2 * sin(4 * .pi * ph) + h3 * sin(6 * .pi * ph)
                 let r = (voices[v].pan + 1) * 0.5
                 padL += s * g * (1 - r * width)

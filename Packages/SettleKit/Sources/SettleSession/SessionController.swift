@@ -242,6 +242,7 @@ public final class SessionController {
         e.chapterElapsed = chapterElapsed(chapterIdx, elapsed: elapsed)
         e.step = info.step
         e.stepProgress = info.progress
+        e.stepSeconds = info.seconds
         // Overall journey progress: (world.index + world.progress) / 3, clamped 0…1.
         e.progress = min(max((Double(state.world.index) + state.world.progress) / 3, 0), 1)
         if info.step != lastStep {

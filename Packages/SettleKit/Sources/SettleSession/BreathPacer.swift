@@ -145,6 +145,8 @@ public final class BreathPacer {
         public var pattern: BreathPattern
         /// True when this inhale is followed by a topUp (sigh): it eases 0→0.8, not 0→1.
         public var sighInhale: Bool
+        /// Real length of the current step in seconds (holds included).
+        public var seconds: Double = 0
     }
 
     public func stepInfo(at t: TimeInterval, adapt: Adaptation = Adaptation()) -> StepInfo {
@@ -157,7 +159,7 @@ public final class BreathPacer {
                 let next = c.pattern.steps.indices.contains(i + 1) ? c.pattern.steps[i + 1].step : nil
                 return StepInfo(step: s.step, progress: min(max(progress, 0), 1), cycle: c.index,
                                 cycleStart: c.start, pattern: c.pattern,
-                                sighInhale: s.step == .inhale && next == .topUp)
+                                sighInhale: s.step == .inhale && next == .topUp, seconds: s.seconds)
             }
             acc += s.seconds
         }
