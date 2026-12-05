@@ -10,8 +10,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- [ ] **Light or dark**: your inspo is light (cream and pastel backgrounds, grainy gradients, a flat sphere that is dark in the centre and light at the edge, a stippled dot cloud). The brief said dark and quiet. Switch the whole app to light backgrounds in the intent's colours, with grain, and the sphere drawn as a soft gradient or dot cloud? (I'd go light: it's more distinctive, and grain hides banding.)
-  - **→** 
+- (none)
 
 ## AI suggestions
 
@@ -26,9 +25,9 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 ## Building now
 
 - Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
-- Intent picker: chips (Relax, Focus, Energise, Balance) + type box, on-device model with keyword fallback. Mistral.
-- Colour states as presets: 4 variations per intent from `inspo/color-states.json`. Mistral (with the intent picker).
-- Shapes and composition: sphere, egg, rounded square, triangle, line. One, a few or many. Slow morphs, all breathing together. Mistral.
+- Audit: why the session doesn't start (trackpad sends no data) and why breathing isn't seen. Claude Code.
+- Type-to-start: no text box. The user just starts typing and the words appear at the bottom centre. Apple-style suggestion pills sit in a bottom corner. Enter sends it to the on-device AI, which adjusts shape, colour, sound and motion pace. Claude Code (design/UI).
+- Light or dark per intent: OKLCH gradients (perceptually smooth), film grain, Apple-quality motion. Claude Code (design/UI).
 
 ## To build
 
@@ -42,6 +41,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Intent picker v1 (chips + text field), colour-state presets, on-device resolver.
+- Shapes: SDF shader with 5 forms, one/few/many, slow morphs.
 - App shell, shared state, session flow (5 min), breathing 4 s in / 6 s out.
 - Sphere v0 (shader) and session screens.
 - Live sound: breath-locked pad, heartbeat pulse, preset crossfades.
@@ -55,12 +56,14 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Schedule
 
-| Time | Plan |
-| --- | --- |
+
+| Time        | Plan                                                                |
+| ----------- | ------------------------------------------------------------------- |
 | until 14:30 | Build: intent picker, shapes, look, sound tuning, real-session test |
-| 14:30 | Feature freeze. Record the demo session |
-| 14:30–16:00 | Polish, then video and README |
-| 16:00–16:30 | Demo hardening, final push, submit |
+| 14:30       | Feature freeze. Record the demo session                             |
+| 14:30–16:00 | Polish, then video and README                                       |
+| 16:00–16:30 | Demo hardening, final push, submit                                  |
+
 
 ## Links
 

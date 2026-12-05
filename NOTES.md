@@ -8,6 +8,8 @@
 - Demo laptop = Kuba's M1 (macOS 27.2).
 - Type box uses Apple's on-device model + keyword fallback. Never a cloud API.
 - Breathing stays 4 s in / 6 s out for every intent. Intents change colour, sound and form.
+- Light or dark depends on the intent/meditation. OKLCH gradients, grain, Apple-quality motion (Kuba, 12:27).
+- Claude Code always does the design, UX and UI itself. Mistral does engineering (Kuba, 12:27).
 - Tagline: still open (drafts below). Picked when we do the video.
 
 ## Environment (checked 5 Dec 2026, 11:03 GMT)
