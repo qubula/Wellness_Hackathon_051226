@@ -26,8 +26,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 - Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
 - Fix: trackpad library listens to the Touch Bar instead of the trackpad, so fingers never start a session. Trackpad agent is switching to the trackpad device directly.
-- Type-to-start: no text box. The user just starts typing and the words appear at the bottom centre. Apple-style suggestion pills sit in a bottom corner. Enter sends it to the on-device AI, which adjusts shape, colour, sound and motion pace. Claude Code (design/UI).
-- Light or dark per intent: OKLCH gradients (perceptually smooth), film grain, Apple-quality motion. Claude Code (design/UI).
+- Design v1 is in, waiting for Kuba's feedback: grainy OKLab gradient fields, light or dark per intent, soft gradient forms with sprayed edges, serif type, blur transitions, type-to-start, glass pills. Next pass: per-intent shape/pace mapping, summary polish. Claude Code.
 
 ## To build
 

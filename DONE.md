@@ -22,3 +22,4 @@
 - 12:45 Restructured WORKING.md into a simple pipeline: Ideas → Questions → To build → Building now → Built. Decisions moved to NOTES.md.
 - 12:25 Camera fixed: exposure locked at startup froze a near-black frame, so no face was found. Now locks after 3 s and the face is found. The app writes health.json every 2 s for diagnosis. Remaining: quality stays 0, sent back to the camera agent.
 - 12:33 Audit: flow/breath/tuner/sound OK once started. Breath now starts at 0 s. Root causes found: (1) camera quality 0 → camera agent; (2) trackpad attached to the Touch Bar (surface 23212×810) → trackpad agent.
+- 12:39 Design v1 (Claude Code): Theme per intent (light: calm/energise/balance/joy, dark: focus/reflect/ground), OKLab blob field + static film grain, inverse-gradient forms with sprayed edge (inspo), serif display type, blurReplace transitions, type-to-start (no text box), Liquid Glass pills bottom-left, summary restyled. Shortcuts: ⌘↩ start, ⌘. back.
