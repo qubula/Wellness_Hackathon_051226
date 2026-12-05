@@ -151,6 +151,12 @@ final class SoundSynth {
     private var shimmerGainSm: Double = 0
     private var offsetSm: Double = 0
 
+    // World unlock swell (docs/pivot.md §3): a 2–3 s rising chord bloom + bright shimmer.
+    private var swellT: Double = -1
+    private var swellDur: Double = 2.5
+    private var swellPhases: [Double] = [0, 0.31, 0.57, 0.83]
+    private var prevWorldIndex: Int = 0
+
     // Smoothers (per-sample one-poles).
     private var levelSm: Double = 0
     private var breathSm: Double = 0
@@ -225,12 +231,23 @@ final class SoundSynth {
 
         // Continuous per-goal evolution over session progress (docs/experience.md §6 v3).
         let evo = evolution(intent: p.intent, progress: p.progress)
-        lt = LayerTargets(pad: lt.pad * evo.layerMult, pulse: lt.pulse * evo.layerMult,
-                          tick: lt.tick * evo.layerMult, bells: lt.bells * evo.layerMult)
+        // Worlds (docs/pivot.md §3): world 0/1/2 = progressively fuller and brighter versions of
+        // the goal's sound; world 3 = landing, thinner again. Smoothed by the layer smoothers.
+        let worldIdx = min(max(p.worldIndex, 0), 3)
+        let worldScale: Double = worldIdx >= 3 ? 0.5 : [0.75, 0.95, 1.15][worldIdx]
+        let lm = evo.layerMult * worldScale
+        lt = LayerTargets(pad: lt.pad * lm, pulse: lt.pulse * lm, tick: lt.tick * lm, bells: lt.bells * lm)
         let baseHzEff = effectiveBaseHz(baseHz, evo)   // C9 floor ≥ 150 Hz
-        // Director's sound-brightness offset (−0.2…+0.2) + energy boost, all smoothed per sample.
-        let brightnessEff = min(1, max(0, (brightness + evo.brightnessAdd + 0.30 * energy) * evo.brightnessMult))
+        // Director's sound-brightness offset (−0.2…+0.2) + energy boost + world brightness, all smoothed per sample.
+        var brightnessEff = brightness + evo.brightnessAdd + 0.30 * energy + 0.08 * Double(min(worldIdx, 2))
+        brightnessEff = min(1, max(0, brightnessEff * evo.brightnessMult))
         let shimmerOn = p.bodyDrowsy && (p.intent == .focus || p.intent == .energize)   // awakening shimmer
+
+        // World unlock swell trigger.
+        if p.worldIndex != prevWorldIndex {
+            prevWorldIndex = p.worldIndex
+            if levelSm > 0.05 { swellT = 0; swellDur = 2.5 }
+        }
         let lfo1Rate = 0.05 * (1 + 2.5 * energy)     // energise: faster LFOs
         let lfo2Rate = 0.073 * (1 + 2.0 * energy)
         // Holds (holdIn/holdOut): the pad sustains with a slow gentle shimmer, no gaps.
@@ -308,10 +325,16 @@ final class SoundSynth {
             let lfo1 = sin(2 * .pi * lfo1Phase)
             let lfo2 = sin(2 * .pi * lfo2Phase + 1.7)
 
+            // Breath input (docs/pivot.md): when the user breathes with their fingers, couple the
+            // pad swell 50/50 with the guide phase, so they hear their own breath.
+            let breathEff = p.breathInputActive
+                ? (0.5 * breathSm + 0.5 * min(max(p.breathInputLevel, 0), 1))
+                : breathSm
+
             // Breath-locked swell / width / filter movement.
-            let swell = (1 - p.breathDepth) * 0.72 + p.breathDepth * (0.45 + 0.55 * breathSm)
-            let width = 0.25 + 0.75 * breathSm
-            var cutoff = (260 + 4200 * min(1, brightnessEff + offsetSm)) * (0.6 + 0.8 * breathSm)
+            let swell = (1 - p.breathDepth) * 0.72 + p.breathDepth * (0.45 + 0.55 * breathEff)
+            let width = 0.25 + 0.75 * breathEff
+            var cutoff = (260 + 4200 * min(1, brightnessEff + offsetSm)) * (0.6 + 0.8 * breathEff)
             if cutoff > sr * 0.45 { cutoff = sr * 0.45 }
             cutoffSm += (cutoff - cutoffSm) * cutoffCoef
             let a = 1 - exp(-2 * .pi * cutoffSm / sr)
@@ -359,7 +382,7 @@ final class SoundSynth {
             let wR = Self.randSigned(rngR)
             noiseLpL += airCoef * (wL - noiseLpL)
             noiseLpR += airCoef * (wR - noiseLpR)
-            let airGain = airAmt * evo.airMult * levelSm * (0.25 + 0.75 * breathSm) * 0.05
+            let airGain = airAmt * evo.airMult * levelSm * (0.25 + 0.75 * breathEff) * 0.05
             outL += (noiseLpL * 0.75 + wL * 0.10) * airGain
             outR += (noiseLpR * 0.75 + wR * 0.10) * airGain
 
@@ -374,6 +397,36 @@ final class SoundSynth {
                 let s = sin(2 * .pi * sph) * trem * 0.035 * shimmerGainSm * levelSm
                 outL += s * 0.7
                 outR += s * 0.9
+            }
+
+            // World unlock swell: a 2–3 s rising chord bloom (root/fifth/octave/twelfth) plus a
+            // bright shimmer, then it settles into the new world's layer (handled by worldScale).
+            if swellT >= 0 {
+                swellT += 1 / sr
+                let u = swellT / swellDur
+                if u < 1 {
+                    let env = sin(.pi * u) * levelSm
+                    let ratios: [Double] = [1.0, 1.5, 2.0, 3.0]
+                    var s = 0.0
+                    for k in 0..<4 {
+                        var ph = swellPhases[k] + baseHzEff * ratios[k] / sr
+                        ph -= floor(ph)
+                        swellPhases[k] = ph
+                        s += sin(2 * .pi * ph)
+                    }
+                    let bloom = s * 0.25 * 0.045 * env
+                    outL += bloom * 0.8
+                    outR += bloom * 0.9
+                    // bright shimmer riding the swell (6× root, ≥ 900 Hz — C9 safe)
+                    var sph = shimmerPhase + baseHzEff * 6 / sr
+                    sph -= floor(sph)
+                    shimmerPhase = sph
+                    let sh = sin(2 * .pi * sph) * 0.03 * env
+                    outL += sh * 0.7
+                    outR += sh * 0.9
+                } else {
+                    swellT = -1
+                }
             }
 
             // Bells.

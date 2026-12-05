@@ -109,6 +109,9 @@ public final class SoundEngine: SessionModule {
         p.progress = min(1, max(0, state.experience.progress))
         p.soundBrightnessOffset = min(0.2, max(-0.2, state.adapt.soundBrightnessOffset))
         p.bodyDrowsy = (state.body.label == .drowsy)
+        p.worldIndex = state.world.index
+        p.breathInputLevel = state.breathInput.level
+        p.breathInputActive = state.breathInput.active
         if let prevId = state.tuner.previousPreset {
             // C1: ~8 s crossfade from the previous preset, driven by tuner.blend.
             let prev = Presets.preset(prevId)
