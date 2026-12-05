@@ -29,8 +29,9 @@ let package = Package(
         .target(name: "SettleSound", dependencies: ["SettleCore"], swiftSettings: swift5),
         // CameraPulse. Owner: Mistral.
         .target(name: "SettleCamera", dependencies: ["SettleCore"], swiftSettings: swift5),
-        // TrackpadSensor. Owner: Mistral.
-        .target(name: "SettleTrackpad", dependencies: ["SettleCore", "OpenMultitouchSupport"], swiftSettings: swift5),
+        // TrackpadSensor. Owner: Mistral. Talks to the private MultitouchSupport.framework
+        // directly via dlopen/dlsym (MultitouchPrivate.swift) — no external package needed.
+        .target(name: "SettleTrackpad", dependencies: ["SettleCore"], swiftSettings: swift5),
         // SignalFusion. Owner: Mistral.
         .target(name: "SettleFusion", dependencies: ["SettleCore"], swiftSettings: swift5),
         // CalmScore. Owner: Mistral.

@@ -12,8 +12,8 @@ final class TouchProcessorTests: XCTestCase {
     func testPressureNormalisation() {
         XCTAssertEqual(TouchProcessor.normalizePressure(0), 0)
         XCTAssertEqual(TouchProcessor.normalizePressure(-5), 0)
-        XCTAssertEqual(TouchProcessor.normalizePressure(150), 0.5, accuracy: 1e-9)
-        XCTAssertEqual(TouchProcessor.normalizePressure(300), 1)
+        XCTAssertEqual(TouchProcessor.normalizePressure(50), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(TouchProcessor.normalizePressure(100), 1)
         XCTAssertEqual(TouchProcessor.normalizePressure(999), 1)
     }
 

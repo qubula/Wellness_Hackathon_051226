@@ -1,9 +1,11 @@
 import Foundation
 import SettleCore
 
-/// TrackpadSensor: raw Force Touch via OpenMultitouchSupport. Writes `state.touch` on the main actor
-/// (published from the 60 Hz `tick`, plus a 30 Hz fallback timer so the ≥30 Hz guarantee holds even
-/// if tick is not driven) and `state.trackpadPulse` for the experimental pulse (C4).
+/// TrackpadSensor: raw Force Touch trackpad data via the private MultitouchSupport.framework
+/// (dlopen/dlsym, device enumeration that skips the Touch Bar — see MultitouchPrivate). Writes
+/// `state.touch` on the main actor (published from the 60 Hz `tick`, plus a 30 Hz fallback timer
+/// so the ≥30 Hz guarantee holds even if tick is not driven) and `state.trackpadPulse` for the
+/// experimental pulse (C4).
 ///
 /// Reading starts in `start()` — finger-down must be detected while the app is idle, because it
 /// starts the session. The listener is passive: cursor use is never affected, events are never
@@ -17,6 +19,10 @@ public final class TrackpadSensor: SessionModule {
     /// True while the raw trackpad listener is attached. False (and idle) when there is no
     /// trackpad or the private framework is unavailable — the sensor never crashes in that case.
     public var isListening: Bool { source.isListening }
+
+    /// One line per enumerated multitouch device (which was selected / skipped, e.g. Touch Bar).
+    /// For the probe log and the debug overlay.
+    public var deviceDescriptions: [String] { source.deviceDescriptions }
 
     private let source = TrackpadSource()
     private let lock = NSLock()

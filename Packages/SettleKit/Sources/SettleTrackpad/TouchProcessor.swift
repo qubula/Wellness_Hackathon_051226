@@ -25,11 +25,11 @@ struct TouchFrame: Equatable {
 /// unit-testable with synthetic frames (Tests/SettleTrackpadTests).
 final class TouchProcessor {
     // DECISION (pressure scale): MultitouchSupport's per-contact `pressure` is pre-calibrated in
-    // gram-force — TrackWeight reads it as grams directly. A relaxed two-finger rest measures
-    // roughly 20–120 g per finger, a firm press 200–400 g. We map 0...rawPressureFullScale linearly
-    // to 0...1 and clamp, so "resting comfortably" ≈ 0.1–0.4 and a hard press ≈ 1. Verified against
-    // tools/trackpad_probe output on the demo MacBook.
-    static let rawPressureFullScale: Double = 300
+    // gram-force (TrackWeight reads it as grams directly). Measured live on the M1 MacBook Pro
+    // (tools/out/trackpad_probe.log, 30 s run): two resting fingers = p50 18, p90 26, max 37.5;
+    // single-finger cursor use/press = p50 23, max 158 (a hard click). We map 0...100 linearly
+    // to 0...1 and clamp, so a relaxed two-finger rest ≈ 0.15–0.3 and a hard press = 1.0.
+    static let rawPressureFullScale: Double = 100
 
     // DECISION (tension scale): tension = std-dev of the mean raw pressure over the last ~2 s,
     // divided by tensionFullScaleStd (gram-force) and clamped to 0...1. ~15 g of visible jitter ≈ 1.0.
