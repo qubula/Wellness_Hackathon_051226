@@ -269,12 +269,6 @@ private struct ChapterOverlay: View {
                     .animation(.smooth(duration: 0.5), value: fill)
                 }
             }
-            if !w.name.isEmpty && !w.finished {
-                Text("\(String(format: "%02d", min(w.index, 2) + 1)) — \(w.name.uppercased())")
-                    .font(Type.label).tracking(2.2).opacity(0.8)
-                    .id(w.index).transition(.opacity)
-            }
-            SignalIndicators(state: state)
         }
         .animation(.smooth(duration: 0.6), value: w.index)
         .allowsHitTesting(false)
