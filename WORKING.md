@@ -26,12 +26,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Pivot C (Kuba accepted, 14:50), spec in [docs/pivot.md](docs/pivot.md). Your body is the controller: breath measured through your fingers, 3 worlds per goal unlocked by your body, anticipation haptics, visible heartbeat, ~2 minutes.
-  - Visuals: done, Claude Code, snapshot-checked. Smoother noise and finer grain (fixes the grain, flicker and stretch lines), 3 distinct worlds per goal family, your finger-breath drives the screen instantly, heartbeat thump, progress bars toward the next world.
-  - Breath through fingers (trackpad pressure → breath level, sync with the guide): Mistral.
-  - World director (body-gated unlocks, min 22 s / max 48 s per world) + 2-min timelines for tuner/summary: Mistral.
-  - Session flow follows the worlds, teaching cues ("Press gently as you breathe in"): Mistral.
-  - Anticipation haptics (ticks speed up before each turn), unlock flourish + sound swell: Mistral.
+- (nothing: pivot C is ready for Kuba to try)
+
 ## To build
 
 - Audit fixes (docs/audit.md): camera pulse quality live (after Kuba's 60 s still check), neutral body alignment when signals are missing, lower CPU on the summary screen.
@@ -45,6 +41,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Pivot C: your body is the controller. Rest two fingers and press gently as you breathe in, and the screen follows your breath instantly. 3 worlds per goal (Tide → Aurora → Stars / Spark → Fire → Sun / Fog → Tunnel → Light) unlock as your body gets there. Anticipation haptics before every turn, unlock flourish + sound swell, visible heartbeat, ~2 minutes. Audit: docs/audit.md.
 - Journey layer (docs/experience.md §8): the whole screen flows and breathes (zoom + ripples), colours cycle, a kaleidoscope opens as you go deeper, Focus becomes a tunnel, and Arrive is engaging from second one.
 - Onboarding in two clear steps: (1) type what you need + Return, or pick a pill, and fingers are ignored until then; (2) "Now rest two fingers on the trackpad" with a small animated trackpad hint. The idle screen shows one calm resting form.
 - Every body signal now visibly shapes the session (docs/experience.md §7): colours travel to a goal palette, the whole screen breathes and carries a faint heartbeat, grip squeezes the form, eyes/drowsiness lift or dim the field, restlessness changes the tempo. Plus the director's breath/pace decisions.

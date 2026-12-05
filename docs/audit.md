@@ -20,3 +20,15 @@
 **Actions:** camera re-check with a fresh still-face dump (Kuba sits still 60 s) → camera agent. Neutral alignment when signals are missing → logic agent. Summary CPU → Claude Code (pause the shader under the summary).
 
 **13:58 follow-up:** alignment is now neutral when signals are missing, the director waits for confidence ≥ 0.35, and touch counts only while fingers rest (Mistral, tests green). The summary screen pauses the shader (CPU). Camera: waiting for Kuba's still check.
+
+## 15:02, after pivot C (Claude Code)
+
+| Area | Result |
+| --- | --- |
+| Tests | 633 pass, 0 failures |
+| Live 170 s session (auto-start, no fingers) | Arrive → Tide → Aurora → Stars → Land → summary. Chapters follow worlds, teaching cue shown in world 0, no crash. OK |
+| **World progress without signals** | **Found:** progress stayed 0 when there was no heart rate and no finger breath, so worlds only advanced at the 48 s timeout (session ≈ 2:50). **Fixed:** slow baseline progress (0.35) plus maxDwell 36 s, so a session is ≈ 2 min even with no signals and faster when the body engages. |
+| Camera bpm | Locks after ~2 min of this run (the user wasn't facing the camera at first). Readings jump 54–93 while moving: noisy, but the director and worlds use trends, not single readings. |
+| Finger breath / haptics | Unit-tested (34 + 36 tests). Live needs fingers: Kuba to try. |
+| CPU | ~39 % (camera + landmarks + audio + shader). Acceptable on M1. |
+| Snapshots | 20 screens, worlds distinct, no overlap. |
