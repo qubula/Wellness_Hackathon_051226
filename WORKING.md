@@ -10,8 +10,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- [ ] **60 s camera check (now)**: Settle is open and recording camera data. Please sit still facing the screen in even light for 60 s (no typing), then write "done". This is to fix the heart rate, which still doesn't lock live (see docs/audit.md).
-  - **→** 
+- (none)
 
 ## AI suggestions
 
@@ -25,9 +24,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Adaptive loop (Kuba: the pulse feels like a gimmick; the body should steer the session). Strategy: [docs/adaptive.md](docs/adaptive.md). Baseline in the first 20 s, then body state (arousal, drowsiness, restlessness) from heart-rate trend, trackpad tension, head motion and eyes. A director changes breath, pace, visuals and sound toward the goal and logs why. Personal settings carry over to the next session.
-  - Done: eye tracking, body-state estimator, director, personalisation, sound response, body-state label, summary "What Settle adjusted for you" (snapshot-checked).
-  - Still building: breath applies the director's changes (programs agent). Then relaunch for Kuba.
+- Camera heart rate still searching live (Kuba 14:05). Camera agent is replaying the fresh 10-min dump to find which quality factor is 0, adding an FFT fallback so a still face gets a bpm in ~15 s, and exposing the live waveform.
+- Live pulse view for judging it (Kuba): a heartbeat waveform with beat ticks in the test panel (⌥⌘D). Note: the pulse comes from the camera (face colour), not the fingers. The trackpad pressure trace will be shown next to it. Claude Code, after the camera agent exposes the waveform.
 
 ## To build
 
@@ -42,6 +40,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Break nudge (Kuba's idea, nudge theory): after 50 min of continuous work a small glass panel slides in top-right: "You've been going for 52 min. Take a 3-minute reset?" Start / Later (snooze 20 min). Demo: ⌥⌘B, or launch with `--nudge-after 40` (seconds). Vision for the storyboard: also offer it while you wait for an AI to finish.
 - v3 experience: 3-min sessions, 7 goal-specific programs that evolve every breath (breath, visuals, sound), 5-part arc, live heart–breath sync with visible reward, trackpad haptics, no chatter.
 - Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
 - Testing: typing logic unit-tested (backspace, Return, Esc). `tools/snapshots.sh` renders every screen to PNG so layout is checked before handover.
