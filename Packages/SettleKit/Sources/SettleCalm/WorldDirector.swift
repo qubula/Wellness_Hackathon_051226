@@ -56,7 +56,8 @@ public final class WorldDirector: SessionModule {
         var w = state.world
         if w.finished { return }
 
-        let score = bodyScore(state)
+        // Claude Code: lifting your fingers pauses the journey (the app visibly notices).
+        let score = state.touch.fingersDown ? bodyScore(state) : 0
         if score < Self.lowScore {
             w.progress = max(0, w.progress - Self.lowScoreDecayPerSec * dt)
         } else {

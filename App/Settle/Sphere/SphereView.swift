@@ -9,6 +9,7 @@ struct SphereView: View {
     @State private var huePhase = VisualClock()
     @State private var bioSmoother = BioSmoother()
     @State private var morphMemo = MorphMemo()
+    @State private var breathSmoother = Follower()
 
     var body: some View {
         GeometryReader { geo in
@@ -18,7 +19,9 @@ struct SphereView: View {
                 let bio = bioSmoother.smooth(Biofeedback(state: state), at: timeline.date)
                 let journey = Journey.params(state)
                 // Your finger-breath drives the picture instantly when you're using it (pivot C).
-                let breathVis = state.breath.phase   // the guide only: smooth by construction (no finger jitter)
+                // The guide is updated by a 60 Hz timer that isn't synced to the display; smooth it at
+                // render time so the form and zoom never move in uneven steps (τ 70 ms).
+                let breathVis = breathSmoother.follow(state.breath.phase, at: timeline.date)
                 let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
                 let forms = formUniforms(state: state, date: timeline.date)
@@ -193,6 +196,20 @@ struct SphereView: View {
         }
     }
 
+    /// Frame-rate-independent critically smooth follower.
+    final class Follower {
+        private var v: Double?
+        private var last: Date?
+        func follow(_ target: Double, at date: Date, tau: Double = 0.07) -> Double {
+            let dt = last.map { min(max(date.timeIntervalSince($0), 0), 0.1) } ?? 0
+            last = date
+            guard let cur = v else { v = target; return target }
+            let next = cur + (target - cur) * (1 - exp(-dt / tau))
+            v = next
+            return next
+        }
+    }
+
     /// Shape morph only moves forward within a world (no back-and-forth "tweaking").
     final class MorphMemo {
         private var world = -1
@@ -208,8 +225,14 @@ struct SphereView: View {
     final class VisualClock {
         private var last: Date?
         private var t: Double = 0
+        /// Measured frame rate (EMA), for health.json.
+        nonisolated(unsafe) static var fps: Double = 0
         func advance(to date: Date, speed: Double) -> Double {
-            if let last { t += min(max(date.timeIntervalSince(last), 0), 0.1) * speed }
+            if let last {
+                let dt = date.timeIntervalSince(last)
+                if dt > 0 { Self.fps += (1 / dt - Self.fps) * 0.05 }
+                t += min(max(dt, 0), 0.1) * speed
+            }
             last = date
             return t
         }

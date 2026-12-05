@@ -60,7 +60,7 @@ final class WorldDirectorTests: XCTestCase {
     // MARK: - Engaged relax: unlocks all 3 worlds in ~25 s each, minDwell respected
 
     func testEngagedRelaxUnlocksAllWorlds() {
-        let state = SessionState()
+        let state = SessionState(); state.touch.fingersDown = true
         let wd = WorldDirector()
         wd.start(state: state, clock: LiveClock())
         let out = drive(wd, state, intent: .calm,
@@ -86,7 +86,7 @@ final class WorldDirectorTests: XCTestCase {
     // MARK: - Disengaged user: advances by maxDwell, earned = false
 
     func testDisengagedAdvancesByMaxDwellNotEarned() {
-        let state = SessionState()
+        let state = SessionState(); state.touch.fingersDown = true
         let wd = WorldDirector()
         wd.start(state: state, clock: LiveClock())
         // no breathInput and no usable body signals -> score 0 -> advances by maxDwell only
@@ -107,7 +107,7 @@ final class WorldDirectorTests: XCTestCase {
     // MARK: - Energise rewards HR rise
 
     func testEnergiseRewardsHRRise() {
-        let state = SessionState()
+        let state = SessionState(); state.touch.fingersDown = true
         let wd = WorldDirector()
         wd.start(state: state, clock: LiveClock())
         _ = drive(wd, state, intent: .energize,
@@ -122,7 +122,7 @@ final class WorldDirectorTests: XCTestCase {
 
     func testFocusPenalisesDrowsiness() {
         func progressAt60(drowsy: Double) -> Double {
-            let state = SessionState()
+            let state = SessionState(); state.touch.fingersDown = true
             let wd = WorldDirector()
             wd.start(state: state, clock: LiveClock())
             let out = drive(wd, state, to: 60, intent: .focus,
@@ -143,7 +143,7 @@ final class WorldDirectorTests: XCTestCase {
     // MARK: - Reset on a new session
 
     func testResetOnNewSession() {
-        let state = SessionState()
+        let state = SessionState(); state.touch.fingersDown = true
         let wd = WorldDirector()
         wd.start(state: state, clock: LiveClock())
         _ = drive(wd, state, intent: .calm, breathInput: engagedBreath,

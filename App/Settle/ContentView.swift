@@ -334,6 +334,9 @@ private struct BottomLines: View {
             if let result { return ("\(result.intent.displayName).", false) }
             return ("", true)   // the typewriter shows example phrases
         case .calibrating, .breathing, .closing:
+            if state.phase != .closing, !state.touch.fingersDown {
+                return ("Fingers back on the trackpad", false)
+            }
             // Always guide (Kuba 15:25): countdown / nudge / teaching cue win, else the step word.
             if state.phase == .breathing, state.experience.chapterElapsed < 2.5, !state.world.name.isEmpty,
                Int(state.experience.cue) == nil {
@@ -381,7 +384,6 @@ private struct BottomLines: View {
                     .tracking(Type.tight(state.phase == .idle ? 72 : 112))
                     .lineLimit(1).minimumScaleFactor(0.4)
                     .opacity(m.weak ? 0.42 : 0.92)
-                    .scaleEffect(state.phase == .breathing ? 0.96 + 0.06 * state.breath.phase : 1)
                     .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
                     .transition(.blurReplace.combined(with: .offset(y: 6)))
                 if state.phase == .idle && !draft.isEmpty { Caret() }
