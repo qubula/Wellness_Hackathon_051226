@@ -31,16 +31,20 @@ public struct BreathPattern: Codable, Sendable, Equatable {
 
 public struct ProgramChapter: Sendable, Equatable {
     public var title: String        // e.g. "Deepen"
-    public var line: String         // e.g. "Longer out-breath."
+    public var line: String         // subtitle line ("" = none on screen, v3)
     public var start: TimeInterval  // seconds since session start
     public var pattern: BreathPattern
+    /// v3: pattern at the END of this chapter; the pacer interpolates per cycle, so the
+    /// breath evolves a little every cycle. nil = pattern stays constant.
+    public var endPattern: BreathPattern?
     /// Visual/sound intensity multiplier for this chapter (arrive 0.5 … peak 1.1).
     public var intensity: Double
     /// Energise power rounds: show a countdown of breaths instead of words.
     public var countdown: Bool
     public init(title: String, line: String, start: TimeInterval, pattern: BreathPattern,
-                intensity: Double, countdown: Bool = false) {
+                intensity: Double, countdown: Bool = false, endPattern: BreathPattern? = nil) {
         self.title = title; self.line = line; self.start = start; self.pattern = pattern
+        self.endPattern = endPattern
         self.intensity = intensity; self.countdown = countdown
     }
 }
@@ -80,6 +84,8 @@ public struct ExperienceState: Sendable, Equatable {
     /// Chapter intensity × program visual energy, smoothed. 0…~1.1
     public var intensity: Double = 0.5
     public var visualEnergy: Double = 0.2
+    /// Session progress: elapsed / SessionTimeline.closeEnd, 0…1 (v3).
+    public var progress: Double = 0
     /// Live heart–breath coherence 0…1 (RSA-based). Written by the live coherence meter.
     public var coherence: Double = 0
     /// Set once per session when coherence first holds > 0.6 (reward moment).

@@ -1,80 +1,92 @@
 import Foundation
 
-// The 7 experience programs (docs/experience.md §2 table + §3 chapter lines).
-// Each program is a 5-chapter arc over the fixed 300 s timeline: chapters start at
-// 0 / 30 / 90 / 180 / 240 s with fixed intensities (arrive 0.5, rhythm 0.8, deepen 1.0,
-// peak 1.1, land 0.5).
+// The 7 experience programs (docs/experience.md §2 table, v3 §6 evolution stories).
+// 3-minute sessions: 5 chapters at 0 / 20 / 55 / 100 / 145 s (end 180 s), fixed
+// intensities 0.5 / 0.8 / 1.0 / 1.1 / 0.5, no subtitle lines (v3 "no chatter").
+// Each chapter has a start AND end pattern: the pacer interpolates them by chapter
+// progress at every cycle start, so the breath evolves a little every cycle.
 public extension SessionProgram {
 
-    /// The program for an intent. Chapter 0 (Arrive) repeats the program's gentle
-    /// default rhythm — the §2 table lists patterns for chapters 1–4.
+    /// The program for an intent.
     static func forIntent(_ intent: SessionIntent) -> SessionProgram {
         switch intent {
-        case .calm:       // Relax: 4-0-6 / 4-0-7 / 4-0-7 / 4-0-8
+        case .calm:       // Relax: exhale lengthens every cycle, 4/5 → 4/8
             return make(intent: intent, visualEnergy: 0.2, measuresRSA: true,
-                        deepenLine: "Longer out-breath.",
-                        patterns: [.box(4, 0, 6, 0), .box(4, 0, 6, 0), .box(4, 0, 7, 0),
-                                   .box(4, 0, 7, 0), .box(4, 0, 8, 0)])
-        case .focus:      // box 4-4-4-4 ×3, then 4-0-6-0
+                        chapters: [(.box(4, 0, 5, 0), .box(4, 0, 5, 0)),
+                                   (.box(4, 0, 5, 0), .box(4, 0, 6, 0)),
+                                   (.box(4, 0, 6, 0), .box(4, 0, 7, 0)),
+                                   (.box(4, 0, 7, 0), .box(4, 0, 8, 0)),
+                                   (.box(4, 0, 8, 0), .box(4, 0, 7, 0))])
+        case .focus:      // box 4-4-4-4, holds lengthen 4 → 5, release at land
             return make(intent: intent, visualEnergy: 0.4, measuresRSA: true,
-                        deepenLine: "Hold at the corners.",
-                        patterns: [.box(4, 4, 4, 4), .box(4, 4, 4, 4), .box(4, 4, 4, 4),
-                                   .box(4, 4, 4, 4), .box(4, 0, 6, 0)])
-        case .energize:   // 3-0-3 / power 1.5 / power 1.2 / recover 4-0-6
+                        chapters: [(.box(4, 4, 4, 4), .box(4, 4, 4, 4)),
+                                   (.box(4, 4, 4, 4), .box(4, 4.5, 4, 4.5)),
+                                   (.box(4, 4.5, 4, 4.5), .box(4, 5, 4, 5)),
+                                   (.box(4, 5, 4, 5), .box(4, 5, 4, 5)),
+                                   (.box(4, 5, 4, 5), .box(4, 4, 4, 4))])
+        case .energize:   // 3/3 → power 1.5/1.5 → 1.2/1.2 (rounds shorten), release at land
             return make(intent: intent, visualEnergy: 1.0, measuresRSA: false,
-                        deepenLine: "Faster now. Stay with it.",
-                        patterns: [.box(3, 0, 3, 0), .box(3, 0, 3, 0), .box(1.5, 0, 1.5, 0),
-                                   .box(1.2, 0, 1.2, 0), .box(4, 0, 6, 0)],
+                        chapters: [(.box(3, 0, 3, 0), .box(3, 0, 3, 0)),
+                                   (.box(3, 0, 3, 0), .box(2.25, 0, 2.25, 0)),
+                                   (.box(2.25, 0, 2.25, 0), .box(1.5, 0, 1.5, 0)),
+                                   (.box(1.5, 0, 1.5, 0), .box(1.2, 0, 1.2, 0)),
+                                   (.box(1.2, 0, 1.2, 0), .box(4, 0, 6, 0))],
                         countdownChapters: [2, 3])
-        case .balance:    // coherent breathing 5-0-5-0 throughout
-            // DECISION: §3 gives no balance-specific Deepen line and the pattern never
-            // changes, so the line describes holding the even rhythm.
+        case .balance:    // 5/5 coherent breathing, steady
             return make(intent: intent, visualEnergy: 0.35, measuresRSA: true,
-                        deepenLine: "Steady and even.",
-                        patterns: Array(repeating: .box(5, 0, 5, 0), count: 5))
-        case .grounding:  // 4-2-6-0 / 4-2-6-2 / 4-2-6-2 / 4-0-6-0
+                        chapters: Array(repeating: (.box(5, 0, 5, 0), .box(5, 0, 5, 0)), count: 5))
+        case .grounding:  // 4-2-6 → 4-2-7 (exhale lengthens), ease off at land
             return make(intent: intent, visualEnergy: 0.15, measuresRSA: true,
-                        deepenLine: "Hold at the corners.",
-                        patterns: [.box(4, 2, 6, 0), .box(4, 2, 6, 0), .box(4, 2, 6, 2),
-                                   .box(4, 2, 6, 2), .box(4, 0, 6, 0)])
-        case .contemplative: // Reflect: 4-0-8-0 / 4-0-8-2 / 4-0-8-2 / 4-0-8-0
+                        chapters: [(.box(4, 2, 6, 0), .box(4, 2, 6, 0)),
+                                   (.box(4, 2, 6, 0), .box(4, 2, 6.25, 0)),
+                                   (.box(4, 2, 6.25, 0), .box(4, 2, 6.5, 0)),
+                                   (.box(4, 2, 6.5, 0), .box(4, 2, 7, 0)),
+                                   (.box(4, 2, 7, 0), .box(4, 2, 6.5, 0))])
+        case .contemplative: // Reflect: 4/8 → 4/9
             return make(intent: intent, visualEnergy: 0.15, measuresRSA: true,
-                        deepenLine: "Longer out-breath.",
-                        patterns: [.box(4, 0, 8, 0), .box(4, 0, 8, 0), .box(4, 0, 8, 2),
-                                   .box(4, 0, 8, 2), .box(4, 0, 8, 0)])
-        case .joy:        // cyclic sighing: in 2, topUp 1, out 5 (all chapters)
+                        chapters: [(.box(4, 0, 8, 0), .box(4, 0, 8, 0)),
+                                   (.box(4, 0, 8, 0), .box(4, 0, 8.25, 0)),
+                                   (.box(4, 0, 8.25, 0), .box(4, 0, 8.5, 0)),
+                                   (.box(4, 0, 8.5, 0), .box(4, 0, 9, 0)),
+                                   (.box(4, 0, 9, 0), .box(4, 0, 8.5, 0))])
+        case .joy:        // cyclic sighing 2 + 1 + 5, steady
             return make(intent: intent, visualEnergy: 0.7, measuresRSA: true,
-                        deepenLine: "Longer out-breath.",
-                        patterns: Array(repeating: .sigh(2, 1, 5), count: 5))
+                        chapters: Array(repeating: (.sigh(2, 1, 5), .sigh(2, 1, 5)), count: 5))
         }
     }
 
     // MARK: - Assembly
 
-    private static let chapterStarts: [TimeInterval] = [0, 30, 90, 180, 240]
+    private static let chapterStarts: [TimeInterval] = [0, 20, 55, 100, 145]
     private static let chapterIntensities: [Double] = [0.5, 0.8, 1.0, 1.1, 0.5]
     private static let chapterTitles = ["Arrive", "Find the rhythm", "Deepen", "Peak", "Land"]
-    private static let chapterLines = [
-        "Let the screen go soft.",
-        "Follow the shape.",
-        "",                       // Deepen line is program-specific
-        "Notice your heartbeat.",
-        "Let your breath return.",
-    ]
 
     private static func make(intent: SessionIntent, visualEnergy: Double, measuresRSA: Bool,
-                             deepenLine: String, patterns: [BreathPattern],
+                             chapters: [(pattern: BreathPattern, endPattern: BreathPattern)],
                              countdownChapters: Set<Int> = []) -> SessionProgram {
-        precondition(patterns.count == 5, "every program has exactly 5 chapters")
-        var chapters: [ProgramChapter] = []
-        for i in 0..<5 {
-            let line = i == 2 ? deepenLine : chapterLines[i]
-            chapters.append(ProgramChapter(title: chapterTitles[i], line: line,
-                                           start: chapterStarts[i], pattern: patterns[i],
-                                           intensity: chapterIntensities[i],
-                                           countdown: countdownChapters.contains(i)))
+        precondition(chapters.count == 5, "every program has exactly 5 chapters")
+        let chapters = chapters.enumerated().map { i, c in
+            ProgramChapter(title: chapterTitles[i], line: "",   // v3: no subtitle lines
+                           start: chapterStarts[i], pattern: c.pattern,
+                           intensity: chapterIntensities[i],
+                           countdown: countdownChapters.contains(i),
+                           endPattern: c.endPattern)
         }
         return SessionProgram(intent: intent, chapters: chapters,
                               visualEnergy: visualEnergy, measuresRSA: measuresRSA)
+    }
+}
+
+public extension BreathPattern {
+    /// Linear interpolation of step durations between two patterns (v3 continuous
+    /// evolution). If the step-type sequences differ, snaps to `self`/`other` at the ends.
+    func interpolated(to other: BreathPattern, _ t: Double) -> BreathPattern {
+        let x = min(max(t, 0), 1)
+        guard steps.count == other.steps.count,
+              zip(steps, other.steps).allSatisfy({ $0.step == $1.step })
+        else { return x >= 1 ? other : self }
+        return BreathPattern(zip(steps, other.steps).map {
+            .init($0.step, $0.seconds + ($1.seconds - $0.seconds) * x)
+        })
     }
 }

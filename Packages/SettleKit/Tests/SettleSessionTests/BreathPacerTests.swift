@@ -75,7 +75,7 @@ final class BreathPacerTests: XCTestCase {
             let pacer = BreathPacer(program: program)
             var prev = pacer.state(at: 0).phase
             var t = 1.0 / 60.0
-            while t <= 300 {
+            while t <= SessionTimeline.closeEnd {   // v3: 180 s sessions
                 let ph = pacer.state(at: t).phase
                 XCTAssertGreaterThanOrEqual(ph, -1e-9, "\(intent) t=\(t)")
                 XCTAssertLessThanOrEqual(ph, 1 + 1e-9, "\(intent) t=\(t)")
@@ -84,6 +84,26 @@ final class BreathPacerTests: XCTestCase {
                 prev = ph
                 t += 1.0 / 60.0
             }
+        }
+    }
+
+    func testPatternEvolvesPerCycle() {
+        // One evolving segment: 4-0-5 → 4-0-8 over [0, 60).
+        let p = BreathPacer(segments: [.init(start: 0, end: 60, pattern: .box(4, 0, 5, 0),
+                                             endPattern: .box(4, 0, 8, 0))])
+        func secs(_ pat: BreathPattern) -> [Double] { pat.steps.map { $0.seconds } }
+        XCTAssertEqual(secs(p.patternForCycle(at: 0)), [4, 5])
+        XCTAssertEqual(secs(p.patternForCycle(at: 30)), [4, 6.5])
+        XCTAssertEqual(secs(p.patternForCycle(at: 60)), [4, 8])
+        // each cycle uses the pattern evolved at ITS OWN start; phase stays continuous
+        var t = 0.0
+        while t < 60 {
+            let c = p.cycleInfo(at: t)
+            XCTAssertEqual(secs(c.pattern), secs(p.patternForCycle(at: c.start)))
+            XCTAssertEqual(p.state(at: c.start).phase, 0, accuracy: 1e-9)
+            XCTAssertLessThanOrEqual(abs(p.state(at: c.start - 1.0 / 60).phase
+                                         - p.state(at: c.start).phase), 0.05)
+            t = c.start + c.pattern.period
         }
     }
 }

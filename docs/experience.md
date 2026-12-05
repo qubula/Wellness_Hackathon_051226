@@ -56,6 +56,13 @@ Tempo is per program (`visualEnergy`). Calm programs move like water, Energise m
 - `BreathPacer` now walks any `BreathPattern` with cosine easing (sigh inhale eases 0→0.8, topUp 0.8→1). Cycle starts are tracked exactly, so a chapter's pattern only takes effect at the end of the running cycle (phase 0 there) — no phase jumps at 0/30/90/180/240 s.
 - `SessionController.startSession(program:)` (app passes `forIntent(state.intent)`); each tick writes `state.breath` (`cycle` still = cycles since the 30 s breathing mark) and `state.experience` (chapter/title/line/elapsed, step/progress/stepCounter, cue with 3rd-breath thinning after 120 s and Energise countdown/"Breathe normally", intensity = chapter × (0.4 + 0.6·visualEnergy) smoothed τ≈3 s, visualEnergy).
 
+## 7. v3 implementation note (SettleSession, 13:21)
+
+- Timeline 20/160/180 s comes from `SessionTimeline`; nothing in SettleSession hardcodes 180/300 anymore. Chapters at 0/20/55/100/145, titles unchanged, all `line`s are "".
+- `ProgramChapter` gained `endPattern: BreathPattern?`; `BreathPacer` interpolates start→end pattern by chapter progress at each cycle start (still only switching at cycle ends, phase stays 0 there → continuous). Stories per the §6 table (Relax 4/5→4/8, Focus holds 4→5, Ground 4-2-6→4-2-7, Reflect 4/8→4/9, Energise 3/3→1.5/1.5→1.2/1.2 with countdown on chapters 2–3, Balance 5/5, Joy sigh 2+1+5).
+- Cues (v3): word cues only for the first 4 breaths of the session and the first 2 breaths after a pattern-type change; otherwise "". Power-round chapters count the remaining breaths in the chapter (exact count on the cycle chain). "Breathe normally" removed.
+- `ExperienceState.progress` = elapsed/closeEnd (0…1), filled every tick.
+
 ## 6. v3 (Kuba, 13:20): shorter, always evolving, no chatter
 
 Kuba's feedback on v2: "better, but very long. Each section is monotonous. 'Trying a variation' reads like an internal AI message. Remove unnecessary text. 2–5 minutes. It must evolve, differently per goal."

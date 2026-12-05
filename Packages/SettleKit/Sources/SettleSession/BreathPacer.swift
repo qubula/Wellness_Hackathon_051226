@@ -4,17 +4,25 @@ import SettleCore
 /// Breath guide (S4): walks a `BreathPattern` (inhale / topUp / holdIn / exhale / holdOut)
 /// with smooth cosine easing. Pure function of time.
 ///
-/// A pacer can hold several `(start, pattern)` segments (the chapters of a program).
-/// Cycle start times are tracked exactly (each cycle starts when the previous one ends),
-/// so a segment switch only takes effect at the end of the current cycle — where the
-/// breath phase is 0 — and the phase never jumps. No fixed period is assumed.
+/// A pacer can hold several segments (the chapters of a program). Each segment has a
+/// start and end pattern, interpolated by progress at each CYCLE START, so the breath
+/// evolves a little every cycle. Cycle start times are tracked exactly (each cycle starts
+/// when the previous one ends), so a pattern change only takes effect at the end of the
+/// current cycle — where the breath phase is 0 — and the phase never jumps.
 public struct BreathPacer: Sendable, Equatable {
 
     public struct Segment: Sendable, Equatable {
         public var start: TimeInterval
+        /// Exclusive end of the segment (.infinity for the last one).
+        public var end: TimeInterval
+        /// Pattern at `start`.
         public var pattern: BreathPattern
-        public init(start: TimeInterval, pattern: BreathPattern) {
-            self.start = start; self.pattern = pattern
+        /// Pattern at `end` (nil = constant). Interpolated per cycle.
+        public var endPattern: BreathPattern?
+        public init(start: TimeInterval, end: TimeInterval = .infinity,
+                    pattern: BreathPattern, endPattern: BreathPattern? = nil) {
+            self.start = start; self.end = end
+            self.pattern = pattern; self.endPattern = endPattern
         }
     }
 
@@ -25,32 +33,56 @@ public struct BreathPacer: Sendable, Equatable {
         self.segments = [Segment(start: 0, pattern: pattern)]
     }
 
-    /// Segment pacer. Segments are sorted by start; the first is clamped to 0.
+    /// Segment pacer. Segments are sorted by start; the first is clamped to 0; missing
+    /// ends are filled from the next segment's start.
     public init(segments: [Segment]) {
         var s = segments.filter { $0.pattern.period > 0 }.sorted { $0.start < $1.start }
         if s.isEmpty { s = [Segment(start: 0, pattern: .box(4, 0, 6, 0))] }
-        if s[0].start > 0 { s[0] = Segment(start: 0, pattern: s[0].pattern) }
+        if s[0].start > 0 { s[0] = Segment(start: 0, end: s[0].end, pattern: s[0].pattern, endPattern: s[0].endPattern) }
+        for i in 0..<s.count - 1 where s[i].end == .infinity {
+            s[i].end = s[i + 1].start
+        }
         self.segments = s
     }
 
-    /// Pacer for a whole program: one segment per chapter.
+    /// Pacer for a whole program: one segment per chapter (chapter end = next chapter
+    /// start, or the session close for the last one).
     public init(program: SessionProgram) {
-        self.init(segments: program.chapters.map { Segment(start: $0.start, pattern: $0.pattern) })
+        let n = program.chapters.count
+        let segs = program.chapters.enumerated().map { i, ch -> Segment in
+            let end = i + 1 < n ? program.chapters[i + 1].start : SessionTimeline.closeEnd
+            return Segment(start: ch.start, end: end, pattern: ch.pattern, endPattern: ch.endPattern)
+        }
+        self.init(segments: segs)
     }
 
     /// Period of the first segment (kept for compatibility; cycles are NOT assumed fixed).
     public var period: Double { segments[0].pattern.period }
 
-    /// Pattern of the segment active at `t` (at a boundary the new segment wins).
-    public func pattern(at t: TimeInterval) -> BreathPattern {
-        var p = segments[0].pattern
-        for s in segments where t >= s.start { p = s.pattern }
-        return p
+    /// The segment active at `t` (at a boundary the new segment wins).
+    public func segment(at t: TimeInterval) -> Segment {
+        var seg = segments[0]
+        for s in segments where t >= s.start { seg = s }
+        return seg
+    }
+
+    /// Pattern of the segment at `t`, without evolution.
+    public func pattern(at t: TimeInterval) -> BreathPattern { segment(at: t).pattern }
+
+    /// Pattern for a cycle STARTING at `t`: the segment's start/end patterns interpolated
+    /// by progress through the segment. This is what makes the breath evolve every cycle.
+    public func patternForCycle(at t: TimeInterval) -> BreathPattern {
+        let seg = segment(at: t)
+        if let ep = seg.endPattern, seg.end.isFinite, seg.end > seg.start {
+            let p = min(max((t - seg.start) / (seg.end - seg.start), 0), 1)
+            return seg.pattern.interpolated(to: ep, p)
+        }
+        return seg.pattern
     }
 
     /// Walk cycles from time 0. Each cycle starts at the previous cycle's end and uses the
-    /// pattern active at its start, so a pattern change only lands on a cycle boundary
-    /// (phase 0 there) — seamless. Returns the cycle containing `t`.
+    /// (evolved) pattern at its start, so a change only lands on a cycle boundary (phase 0
+    /// there) — seamless. Returns the cycle containing `t`.
     public func cycleInfo(at t: TimeInterval) -> (start: TimeInterval, pattern: BreathPattern, index: Int) {
         if t < 0 {
             // Before breathing started: count backwards with the first pattern.
@@ -61,13 +93,13 @@ public struct BreathPacer: Sendable, Equatable {
         var start = 0.0
         var idx = 0
         while idx < 1_000_000 {
-            let p = pattern(at: start)
+            let p = patternForCycle(at: start)
             let end = start + p.period
             if t < end { return (start, p, idx) }
             start = end
             idx += 1
         }
-        return (start, pattern(at: start), idx)
+        return (start, patternForCycle(at: start), idx)
     }
 
     public func cycleIndex(at t: TimeInterval) -> Int { cycleInfo(at: t).index }

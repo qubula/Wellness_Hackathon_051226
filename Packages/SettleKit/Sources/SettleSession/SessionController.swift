@@ -22,7 +22,11 @@ public final class SessionController {
     private var stepCounter = 0
     private var smoothedIntensity: Double = 0.5
     private var lastTickNow: TimeInterval?
-    private var breatheNormallyShown = false
+    // v3 cue throttling: word cues only for the first breaths of the session and the
+    // first breaths after a pattern-TYPE change (holds appearing, power rounds, …).
+    private var lastCycle: Int?
+    private var cueSignature: [BreathStep]?
+    private var breathsSinceChange = 0
 
     /// Called once when the session reaches `.summary`. The app fills in SessionSummary numbers.
     public var onFinish: ((SessionState) -> Void)?
@@ -72,7 +76,9 @@ public final class SessionController {
         lastStep = nil
         stepCounter = 0
         lastTickNow = nil
-        breatheNormallyShown = false
+        lastCycle = nil
+        cueSignature = nil
+        breathsSinceChange = 0
         smoothedIntensity = targetIntensity(chapterIndex: 0)
         // Fresh experience state: coherence/coherenceRewardShown back to 0/false.
         var e = ExperienceState()
@@ -90,7 +96,9 @@ public final class SessionController {
         lastStep = nil
         stepCounter = 0
         lastTickNow = nil
-        breatheNormallyShown = false
+        lastCycle = nil
+        cueSignature = nil
+        breathsSinceChange = 0
         smoothedIntensity = targetIntensity(chapterIndex: 0)
         var e = ExperienceState()
         e.visualEnergy = program.visualEnergy
@@ -135,7 +143,7 @@ public final class SessionController {
                 // (30 s) started — may be ≤ 0 during calibration.
                 b.cycle = pacer.cycleIndex(at: elapsed) - pacer.cycleIndex(at: SessionTimeline.calibrateEnd)
                 state.breath = b
-                updateExperience(elapsed: elapsed, breathCycle: b.cycle, info: info, now: now)
+                updateExperience(elapsed: elapsed, info: info, now: now)
             }
         }
 
@@ -155,7 +163,7 @@ public final class SessionController {
         return SessionTimeline.closeEnd
     }
 
-    private func updateExperience(elapsed: TimeInterval, breathCycle: Int,
+    private func updateExperience(elapsed: TimeInterval,
                                   info: BreathPacer.StepInfo, now: TimeInterval) {
         let chapterIdx = program.chapterIndex(at: elapsed)
         let ch = program.chapters[chapterIdx]
@@ -166,13 +174,24 @@ public final class SessionController {
         e.chapterElapsed = elapsed - ch.start
         e.step = info.step
         e.stepProgress = info.progress
+        e.progress = min(max(elapsed / SessionTimeline.closeEnd, 0), 1)
         if info.step != lastStep {
             stepCounter += 1
             lastStep = info.step
         }
         e.stepCounter = stepCounter
-        e.cue = cue(chapter: ch, chapterIdx: chapterIdx, step: info.step,
-                    breathCycle: breathCycle, elapsed: elapsed)
+        // v3: count breaths since the pattern's step-TYPE sequence last changed.
+        if info.cycle != lastCycle {
+            let sig = info.pattern.steps.map { $0.step }
+            if sig != cueSignature {
+                breathsSinceChange = 0
+                cueSignature = sig
+            } else {
+                breathsSinceChange += 1
+            }
+            lastCycle = info.cycle
+        }
+        e.cue = cue(chapter: ch, chapterIdx: chapterIdx, info: info, elapsed: elapsed)
         // Intensity smoothed over ~3 s (exponential, τ = 3 s).
         let dt = max(0, min(1, now - (lastTickNow ?? now)))
         smoothedIntensity += (targetIntensity(chapterIndex: chapterIdx) - smoothedIntensity)
@@ -182,25 +201,33 @@ public final class SessionController {
         state.experience = e
     }
 
-    private func cue(chapter ch: ProgramChapter, chapterIdx: Int, step: BreathStep,
-                     breathCycle: Int, elapsed: TimeInterval) -> String {
+    /// Breaths still to come in this chapter, counted exactly on the pacer's cycle chain.
+    private func breathsRemaining(chapterIdx: Int, ch: ProgramChapter, at elapsed: TimeInterval) -> Int {
+        let end = chapterEnd(chapterIdx)
+        var count = 0
+        var c = pacer.cycleInfo(at: elapsed)
+        if c.start >= ch.start { count = 1 }          // the breath we are in
+        var nextStart = c.start + c.pattern.period
+        var steps = 0
+        while nextStart < end, steps < 1000 {
+            count += 1
+            let c2 = pacer.cycleInfo(at: nextStart)
+            nextStart = c2.start + c2.pattern.period
+            steps += 1
+        }
+        return max(1, count)
+    }
+
+    private func cue(chapter ch: ProgramChapter, chapterIdx: Int,
+                     info: BreathPacer.StepInfo, elapsed: TimeInterval) -> String {
         // Energise power rounds: count the remaining breaths in the chapter instead of words.
         if ch.countdown {
-            let remaining = max(1, Int(ceil((chapterEnd(chapterIdx) - elapsed) / ch.pattern.period)))
-            return String(remaining)
+            return String(breathsRemaining(chapterIdx: chapterIdx, ch: ch, at: elapsed))
         }
-        // Last chapter of Energise: "Breathe normally" once, then nothing.
-        if program.intent == .energize && chapterIdx == program.chapters.count - 1 {
-            if !breatheNormallyShown {
-                breatheNormallyShown = true
-                return "Breathe normally"
-            }
-            return ""
-        }
-        // DECISION: after 2 min the word cues thin out to every 3rd breath (the sphere carries
-        // the rhythm). Countdown chapters always show their number — the count IS the cue.
-        if elapsed > 120, breathCycle % 3 != 0 { return "" }
-        switch step {
+        // v3 "no chatter": word cues only for the first ~4 breaths of the session and the
+        // first 2 breaths after a pattern-type change; otherwise the form carries the rhythm.
+        if info.cycle >= 4, breathsSinceChange >= 2 { return "" }
+        switch info.step {
         case .inhale: return "Breathe in"
         case .topUp: return "In again"
         case .holdIn: return "Hold"
