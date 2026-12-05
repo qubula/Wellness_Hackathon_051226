@@ -1,9 +1,11 @@
 import Foundation
 import SettleCore
 
-/// P4: owns the 5-minute timeline and `SessionPhase`, and drives every module's tick.
-/// Also writes the experience arc (docs/experience.md): chapters, cues, breath steps,
-/// smoothed intensity. Owner: Claude Code.
+/// P4: owns the session flow and `SessionPhase`, and drives every module's tick.
+/// Pivot C (docs/pivot.md): Arrive 0–10 s, then 3 body-gated worlds until
+/// `state.world.finished` (hard cap breatheEnd), then a 15 s Land, then summary.
+/// Also writes the experience arc (docs/experience.md + docs/adaptive.md).
+/// Owner: Claude Code.
 @MainActor
 public final class SessionController {
     public let state: SessionState
@@ -12,8 +14,9 @@ public final class SessionController {
     public private(set) var modules: [SessionModule] = []
 
     /// The program the current/next session runs. Default: Calm.
+    /// Chapter roles: 0 = Arrive, 1–3 = worlds 0–2 (rhythm/deepen/peak), 4 = Land.
     public var program: SessionProgram {
-        didSet { pacer = BreathPacer(program: program) }
+        didSet { pacer = makePacer() }
     }
 
     private var timer: Timer?
@@ -22,16 +25,11 @@ public final class SessionController {
     private var stepCounter = 0
     private var smoothedIntensity: Double = 0.5
     private var lastTickNow: TimeInterval?
-    // v3 cue throttling: word cues only for the first breaths of the session and the
-    // first breaths after a pattern-TYPE change (holds appearing, power rounds, …).
-    private var lastCycle: Int?
-    private var cueSignature: [BreathStep]?
-    private var breathsSinceChange = 0
-    // Adaptive loop (docs/adaptive.md): Energise extraRounds shift later chapter starts
-    // (sticky, applied once per Director decision; session end stays fixed, Land ≥ 15 s).
-    private var roundShift: Double = 0
-    private var roundShiftFrom: Int = -1
-    private var lastExtraRounds: Int = 0
+    // Pivot C: dynamic chapter/world tracking.
+    private var worldStarts: [TimeInterval?] = [nil, nil, nil]
+    private var lastWorldIndex = 0
+    private var closingStart: TimeInterval?
+    private static let closingLength: TimeInterval = 15
 
     /// Called once when the session reaches `.summary`. The app fills in SessionSummary numbers.
     public var onFinish: ((SessionState) -> Void)?
@@ -41,6 +39,13 @@ public final class SessionController {
         self.clock = clock
         self.program = .forIntent(.calm)
         self.pacer = BreathPacer(program: .forIntent(.calm))
+        self.pacer.patternProvider = { [weak self] t in self?.basePatternAt(t) ?? .box(4, 0, 6, 0) }
+    }
+
+    private func makePacer() -> BreathPacer {
+        let p = BreathPacer(program: program)
+        p.patternProvider = { [weak self] t in self?.basePatternAt(t) ?? .box(4, 0, 6, 0) }
+        return p
     }
 
     public func add(_ module: SessionModule) {
@@ -73,7 +78,7 @@ public final class SessionController {
     public func startSession(program: SessionProgram) {
         guard state.phase == .idle || state.phase == .summary else { return }
         self.program = program
-        pacer = BreathPacer(program: program)
+        pacer = makePacer()
         sessionStart = clock.now
         state.summary = nil
         state.tapTimes = []
@@ -81,12 +86,9 @@ public final class SessionController {
         lastStep = nil
         stepCounter = 0
         lastTickNow = nil
-        lastCycle = nil
-        cueSignature = nil
-        breathsSinceChange = 0
-        roundShift = 0
-        roundShiftFrom = -1
-        lastExtraRounds = 0
+        worldStarts = [SessionTimeline.calibrateEnd, nil, nil]
+        lastWorldIndex = min(max(state.world.index, 0), 3)
+        closingStart = nil
         smoothedIntensity = targetIntensity(chapterIndex: 0, adapt: state.adapt)
         // Fresh experience state: coherence/coherenceRewardShown back to 0/false.
         var e = ExperienceState()
@@ -104,12 +106,9 @@ public final class SessionController {
         lastStep = nil
         stepCounter = 0
         lastTickNow = nil
-        lastCycle = nil
-        cueSignature = nil
-        breathsSinceChange = 0
-        roundShift = 0
-        roundShiftFrom = -1
-        lastExtraRounds = 0
+        worldStarts = [nil, nil, nil]
+        lastWorldIndex = 0
+        closingStart = nil
         smoothedIntensity = targetIntensity(chapterIndex: 0, adapt: state.adapt)
         var e = ExperienceState()
         e.visualEnergy = visualEnergy(with: state.adapt)
@@ -117,7 +116,8 @@ public final class SessionController {
         state.experience = e
     }
 
-    /// Demo helper: jump forward in the session (e.g. skip calibration).
+    /// Demo helper: jump forward in the session (e.g. skip calibration). In world mode this
+    /// just advances time; the WorldDirector moves the worlds.
     public func skip(to elapsed: TimeInterval) {
         guard let start = sessionStart else { return }
         sessionStart = start - (elapsed - state.elapsed)
@@ -130,12 +130,20 @@ public final class SessionController {
         if let start = sessionStart {
             let elapsed = now - start
             state.elapsed = elapsed
+            trackWorld(elapsed: elapsed)
+
             let newPhase: SessionPhase
-            switch elapsed {
-            case ..<SessionTimeline.calibrateEnd: newPhase = .calibrating
-            case ..<SessionTimeline.breatheEnd: newPhase = .breathing
-            case ..<SessionTimeline.closeEnd: newPhase = .closing
-            default: newPhase = .summary
+            if elapsed >= SessionTimeline.closeEnd {
+                newPhase = .summary                                  // hard cap of the session
+            } else if let cs = closingStart {
+                newPhase = elapsed < cs + Self.closingLength ? .closing : .summary
+            } else if elapsed < SessionTimeline.calibrateEnd {
+                newPhase = .calibrating
+            } else if state.world.finished || state.world.index >= 3 || elapsed >= SessionTimeline.breatheEnd {
+                closingStart = elapsed                               // worlds done: land for 15 s
+                newPhase = .closing
+            } else {
+                newPhase = .breathing
             }
             if newPhase != state.phase {
                 state.phase = newPhase
@@ -144,27 +152,71 @@ public final class SessionController {
                     onFinish?(state)
                 }
             }
-            // DECISION (Claude Code, audit): breathe from second 0. A 30 s still sphere while
-            // calibrating read as "broken". The pacer tracks cycle starts itself, so the phase
-            // at 30 s is 0 whatever the chapter-0 period is.
+            // DECISION (Claude Code, audit): breathe from second 0 with the Arrive pattern.
+            // The pacer freezes each cycle's pattern at its start, so the phase at 10 s is 0
+            // whatever the period is and world switches stay seamless.
             if newPhase != .summary {
                 let adapt = state.adapt
-                updateRoundShift(elapsed: elapsed)
-                let chapters = effectiveChapters()
-                pacer.segments = BreathPacer.segments(of: chapters)
                 let info = pacer.stepInfo(at: elapsed, adapt: adapt)
                 var b = pacer.state(at: elapsed, adapt: adapt)
                 // `cycle` keeps its meaning for CalmScore/Tuner: cycles since breathing
-                // (20 s) started — may be ≤ 0 during calibration.
+                // (10 s) started — may be ≤ 0 during calibration.
                 b.cycle = pacer.cycleIndex(at: elapsed, adapt: adapt)
                     - pacer.cycleIndex(at: SessionTimeline.calibrateEnd, adapt: adapt)
                 state.breath = b
-                updateExperience(elapsed: elapsed, chapters: chapters, info: info, adapt: adapt, now: now)
+                updateExperience(elapsed: elapsed, info: info, adapt: adapt, now: now)
             }
         }
 
         lastTickNow = now
         for m in modules { m.tick(state: state) }
+    }
+
+    // MARK: - Worlds (docs/pivot.md)
+
+    /// Record when each world became current (chapterElapsed restarts on a world change).
+    private func trackWorld(elapsed: TimeInterval) {
+        if worldStarts[0] == nil { worldStarts[0] = SessionTimeline.calibrateEnd }
+        let wi = min(max(state.world.index, 0), 3)
+        if wi != lastWorldIndex {
+            if wi < 3 { worldStarts[wi] = max(elapsed, SessionTimeline.calibrateEnd) }
+            lastWorldIndex = wi
+        }
+    }
+
+    /// Chapter index for the current moment: 0 Arrive, 1–3 worlds 0–2, 4 Land.
+    private func chapterIndexAt(elapsed: TimeInterval) -> Int {
+        if elapsed < SessionTimeline.calibrateEnd { return 0 }
+        if let cs = closingStart, elapsed >= cs { return 4 }
+        return 1 + min(max(state.world.index, 0), 2)
+    }
+
+    private func worldAt(_ t: TimeInterval) -> Int {
+        if let s = worldStarts[2], t >= s { return 2 }
+        if let s = worldStarts[1], t >= s { return 1 }
+        return 0
+    }
+
+    /// Pre-adaptation pattern for a cycle starting at `t` (pacer provider). World chapters
+    /// evolve by `state.world.progress` within the world, not by clock progress.
+    private func basePatternAt(_ t: TimeInterval) -> BreathPattern {
+        let chapters = program.chapters
+        if t < SessionTimeline.calibrateEnd { return chapters[0].pattern }   // Arrive, constant
+        if let cs = closingStart, t >= cs {
+            let p = min(max((t - cs) / Self.closingLength, 0), 1)
+            return chapters[4].pattern.interpolated(to: chapters[4].endPattern ?? chapters[4].pattern, p)
+        }
+        let w = worldAt(t)
+        let ch = chapters[1 + w]
+        let p: Double
+        if state.world.index == w && !state.world.finished {
+            p = min(max(state.world.progress, 0), 1)      // current world: body-driven progress
+        } else if worldStarts[w] != nil {
+            p = 1                                          // past world: fully evolved
+        } else {
+            p = 0                                          // future world
+        }
+        return ch.pattern.interpolated(to: ch.endPattern ?? ch.pattern, p)
     }
 
     // MARK: - Experience arc (docs/experience.md) + adaptive loop (docs/adaptive.md)
@@ -179,77 +231,27 @@ public final class SessionController {
         min(max(program.visualEnergy + adapt.energyOffset, 0), 1)
     }
 
-    private func chapterIndex(_ chapters: [ProgramChapter], at e: TimeInterval) -> Int {
-        var idx = 0
-        for (i, c) in chapters.enumerated() where e >= c.start { idx = i }
-        return idx
-    }
-
-    /// Energise extraRounds: extend the current power-round chapter by that many rounds.
-    /// The shift is sticky (applies to every chapter after the first round chapter where it
-    /// was decided) and clamped so the Land chapter keeps ≥ 15 s; the session end is fixed.
-    private func updateRoundShift(elapsed: TimeInterval) {
-        let adapt = state.adapt
-        let delta = adapt.extraRounds - lastExtraRounds
-        guard delta != 0 else { return }
-        let baseIdx = program.chapterIndex(at: elapsed)
-        guard baseIdx < program.chapters.count, program.chapters[baseIdx].countdown else { return }
-        if roundShiftFrom < 0 { roundShiftFrom = baseIdx }
-        roundShift += Double(delta) * program.chapters[baseIdx].pattern.period
-        lastExtraRounds = adapt.extraRounds
-        let starts = program.chapters.map(\.start)
-        let maxShift = SessionTimeline.closeEnd - 15 - starts[program.chapters.count - 1]
-        let minShift = starts[roundShiftFrom] + 0.5 - starts[roundShiftFrom + 1]
-        roundShift = min(max(roundShift, minShift), maxShift)
-    }
-
-    /// Chapter schedule with the extraRounds shift applied (starts after roundShiftFrom).
-    private func effectiveChapters() -> [ProgramChapter] {
-        guard roundShift != 0, roundShiftFrom >= 0 else { return program.chapters }
-        return program.chapters.enumerated().map { i, ch in
-            let s = i > roundShiftFrom ? ch.start + roundShift : ch.start
-            return ProgramChapter(title: ch.title, line: ch.line, start: s, pattern: ch.pattern,
-                                  intensity: ch.intensity, countdown: ch.countdown,
-                                  endPattern: ch.endPattern)
-        }
-    }
-
-    private func chapterEnd(_ chapters: [ProgramChapter], _ idx: Int) -> TimeInterval {
-        if idx + 1 < chapters.count { return chapters[idx + 1].start }
-        return SessionTimeline.closeEnd
-    }
-
-    private func updateExperience(elapsed: TimeInterval, chapters: [ProgramChapter],
-                                  info: BreathPacer.StepInfo, adapt: Adaptation, now: TimeInterval) {
-        let chapterIdx = chapterIndex(chapters, at: elapsed)
-        let ch = chapters[chapterIdx]
+    private func updateExperience(elapsed: TimeInterval, info: BreathPacer.StepInfo,
+                                  adapt: Adaptation, now: TimeInterval) {
+        let chapterIdx = chapterIndexAt(elapsed: elapsed)
+        let ch = program.chapters[chapterIdx]
         var e = state.experience
         e.chapter = chapterIdx
-        e.chapterTitle = ch.title
+        e.chapterTitle = chapterTitle(chapterIdx)
         e.chapterLine = ch.line
-        e.chapterElapsed = elapsed - ch.start
+        e.chapterElapsed = chapterElapsed(chapterIdx, elapsed: elapsed)
         e.step = info.step
         e.stepProgress = info.progress
-        e.progress = min(max(elapsed / SessionTimeline.closeEnd, 0), 1)
+        // Overall journey progress: (world.index + world.progress) / 3, clamped 0…1.
+        e.progress = min(max((Double(state.world.index) + state.world.progress) / 3, 0), 1)
         if info.step != lastStep {
             stepCounter += 1
             lastStep = info.step
         }
         e.stepCounter = stepCounter
-        // v3: count breaths since the pattern's step-TYPE sequence last changed.
-        if info.cycle != lastCycle {
-            let sig = info.pattern.steps.map { $0.step }
-            if sig != cueSignature {
-                breathsSinceChange = 0
-                cueSignature = sig
-            } else {
-                breathsSinceChange += 1
-            }
-            lastCycle = info.cycle
-        }
         // DECISION: a Director nudge wins over every breath cue (incl. countdown).
         e.cue = adapt.nudge.isEmpty
-            ? cue(chapter: ch, chapterIdx: chapterIdx, chapters: chapters, info: info, elapsed: elapsed)
+            ? breathCue(chapterIdx: chapterIdx, ch: ch, info: info, elapsed: elapsed, adapt: adapt)
             : adapt.nudge
         // Intensity smoothed over ~3 s (exponential, τ = 3 s).
         let dt = max(0, min(1, now - (lastTickNow ?? now)))
@@ -260,40 +262,52 @@ public final class SessionController {
         state.experience = e
     }
 
-    /// Breaths still to come in this chapter, counted exactly on the pacer's cycle chain.
-    private func breathsRemaining(chapterIdx: Int, ch: ProgramChapter, chapters: [ProgramChapter],
-                                  at elapsed: TimeInterval, adapt: Adaptation) -> Int {
-        let end = chapterEnd(chapters, chapterIdx)
-        var count = 0
-        var c = pacer.cycleInfo(at: elapsed, adapt: adapt)
-        if c.start >= ch.start { count = 1 }          // the breath we are in
-        var nextStart = c.start + c.pattern.period
-        var steps = 0
-        while nextStart < end, steps < 1000 {
-            count += 1
-            let c2 = pacer.cycleInfo(at: nextStart, adapt: adapt)
-            nextStart = c2.start + c2.pattern.period
-            steps += 1
-        }
-        return max(1, count)
+    private func chapterTitle(_ chapterIdx: Int) -> String {
+        if chapterIdx == 0 || chapterIdx == 4 { return program.chapters[chapterIdx].title }
+        // World chapter: the world's own name (e.g. "Tide"), program title as fallback.
+        return state.world.name.isEmpty ? program.chapters[chapterIdx].title : state.world.name
     }
 
-    private func cue(chapter ch: ProgramChapter, chapterIdx: Int, chapters: [ProgramChapter],
-                     info: BreathPacer.StepInfo, elapsed: TimeInterval) -> String {
-        // Energise power rounds: count the remaining breaths in the chapter instead of words.
+    private func chapterElapsed(_ chapterIdx: Int, elapsed: TimeInterval) -> TimeInterval {
+        switch chapterIdx {
+        case 0: return elapsed
+        case 4: return elapsed - (closingStart ?? elapsed)
+        default:
+            let w = chapterIdx - 1
+            return elapsed - (worldStarts[w] ?? SessionTimeline.calibrateEnd)
+        }
+    }
+
+    /// Breaths still needed until the world's minDwell is met (Energise power rounds).
+    private func breathsUntilMinDwell(info: BreathPacer.StepInfo, adapt: Adaptation) -> Int {
+        let tRem = max(0, WorldState.minDwell - state.world.timeInWorld)
+        // DECISION: extraRounds shifts the countdown (adds/cuts breaths of the round).
+        return Int(ceil(tRem / max(info.pattern.period, 0.1))) + adapt.extraRounds
+    }
+
+    private func breathCue(chapterIdx: Int, ch: ProgramChapter, info: BreathPacer.StepInfo,
+                           elapsed: TimeInterval, adapt: Adaptation) -> String {
+        // Energise power rounds (worlds 1–2): count breaths until the world's minDwell is
+        // met, then show nothing.
         if ch.countdown {
-            return String(breathsRemaining(chapterIdx: chapterIdx, ch: ch, chapters: chapters,
-                                           at: elapsed, adapt: state.adapt))
+            let remaining = breathsUntilMinDwell(info: info, adapt: adapt)
+            return remaining > 0 ? String(remaining) : ""
         }
-        // v3 "no chatter": word cues only for the first ~4 breaths of the session and the
-        // first 2 breaths after a pattern-type change; otherwise the form carries the rhythm.
-        if info.cycle >= 4, breathsSinceChange >= 2 { return "" }
-        switch info.step {
-        case .inhale: return "Breathe in"
-        case .topUp: return "In again"
-        case .holdIn: return "Hold"
-        case .exhale: return "Breathe out"
-        case .holdOut: return "Rest"
+        // Teaching cue: first 3 breaths of world 0 — press with the breath (docs/pivot.md).
+        // After that no breath words; only a Director nudge shows (handled above).
+        if chapterIdx == 1, state.world.index == 0, !state.world.finished {
+            let world0Start = worldStarts[0] ?? SessionTimeline.calibrateEnd
+            let breathsInWorld = info.cycle - pacer.cycleIndex(at: world0Start, adapt: adapt)
+            if breathsInWorld < 3 {
+                switch info.step {
+                case .inhale: return "Press gently as you breathe in"
+                case .exhale: return "Ease off as you breathe out"
+                case .topUp:  return "In again"
+                case .holdIn: return "Hold"
+                case .holdOut: return "Rest"
+                }
+            }
         }
+        return ""
     }
 }

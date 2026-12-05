@@ -3,7 +3,7 @@ import XCTest
 import SettleCore
 
 /// Adaptive loop (docs/adaptive.md): state.adapt steers the breath, still only at cycle
-/// boundaries, plus extraRounds on Energise and nudge priority.
+/// boundaries, plus extraRounds on the Energise countdown and nudge priority.
 @MainActor
 final class AdaptiveSessionTests: XCTestCase {
 
@@ -12,12 +12,12 @@ final class AdaptiveSessionTests: XCTestCase {
         return (SessionController(state: SessionState(), clock: SwitchableClock(replay)), replay)
     }
 
-    // MARK: - Pattern adaptation unit
-
     private func close(_ a: [Double], _ b: [Double]) -> Bool {
         a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 1e-9 }
     }
     private func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
+
+    // MARK: - Pattern adaptation unit
 
     func testAdaptedPattern() {
         let base = BreathPattern.box(4, 2, 6, 2)
@@ -46,10 +46,18 @@ final class AdaptiveSessionTests: XCTestCase {
             let (controller, replay) = makeController()
             replay.now = 0
             controller.startSession(program: .forIntent(intent))
+            // worlds advance like the director would
+            var world0 = true
             var prevPhase = 0.0
             var exhaleBefore = 0.0
             var t = 1.0 / 60.0
             while t <= SessionTimeline.closeEnd {
+                var w = controller.state.world
+                if t >= 40, w.index < 1 { w.index = 1; w.name = "Second" }
+                if t >= 80, w.index < 2 { w.index = 2; w.name = "Third" }
+                if t >= 120, !w.finished { w.index = 3; w.finished = true }
+                w.timeInWorld = t - 10
+                controller.state.world = w
                 // Director decisions land mid-session
                 if abs(t - 60) < 1.0 / 120 {
                     var a = Adaptation()
@@ -69,40 +77,41 @@ final class AdaptiveSessionTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(ph, -1e-9, "\(intent) t=\(t)")
                 XCTAssertLessThanOrEqual(ph, 1 + 1e-9, "\(intent) t=\(t)")
                 XCTAssertLessThanOrEqual(abs(ph - prevPhase), 0.05,
-                                         "\(intent): phase jump after adaptation at t=\(t)")
+                                         "\(intent): phase jump after adaptation, t=\(t)")
                 prevPhase = ph
-                // energyOffset applied, clamped ≥ 0
                 XCTAssertGreaterThanOrEqual(controller.state.experience.intensity, 0)
                 XCTAssertGreaterThanOrEqual(controller.state.experience.visualEnergy, 0)
                 XCTAssertLessThanOrEqual(controller.state.experience.visualEnergy, 1)
                 if t > 112 {
-                    // exhaleExtra 3 s + faster base → exhale clearly longer than before the change
                     XCTAssertGreaterThan(controller.state.breath.exhaleSeconds, exhaleBefore + 0.5,
                                          "\(intent): exhaleExtra applied")
                     XCTAssertEqual(controller.state.experience.cue, "Stay with it.",
                                    "\(intent): nudge wins over the breath cue")
                 }
+                _ = world0
                 t += 1.0 / 60.0
             }
         }
     }
 
-    // MARK: - Energise extraRounds
+    // MARK: - extraRounds shifts the Energise countdown; negative ends it early
 
-    private func runEnergise(extraRoundsAt: (TimeInterval, Int)?) -> [(t: TimeInterval, chapter: Int)] {
+    private func runEnergiseCountdown(extraRounds: Int) -> [(t: TimeInterval, cue: String)] {
         let (controller, replay) = makeController()
         replay.now = 0
         controller.startSession(program: .forIntent(.energize))
-        var samples: [(t: TimeInterval, chapter: Int)] = []
+        var samples: [(t: TimeInterval, cue: String)] = []
         var prevPhase = 0.0
         var t = 1.0 / 60.0
-        while t <= SessionTimeline.closeEnd {
-            if let (at, rounds) = extraRoundsAt, abs(t - at) < 1.0 / 120 {
-                controller.state.adapt.extraRounds = rounds
-            }
+        while t <= 100 {
+            var w = controller.state.world
+            if t >= 40, w.index < 1 { w.index = 1; w.name = "Fire" }
+            w.timeInWorld = t - 40
+            controller.state.world = w
+            if abs(t - 45) < 1.0 / 120 { controller.state.adapt.extraRounds = extraRounds }
             replay.now = t
             controller.tick()
-            samples.append((t, controller.state.experience.chapter))
+            samples.append((t, controller.state.experience.cue))
             let ph = controller.state.breath.phase
             XCTAssertLessThanOrEqual(abs(ph - prevPhase), 0.05, "phase jump at t=\(t)")
             prevPhase = ph
@@ -111,33 +120,18 @@ final class AdaptiveSessionTests: XCTestCase {
         return samples
     }
 
-    /// Chapter being shown at (or just after) time `x`.
-    private func chapter(near x: TimeInterval, in samples: [(t: TimeInterval, chapter: Int)]) -> Int {
-        samples.filter { $0.t >= x - 1.0 / 60 }.first?.chapter
-            ?? samples.last { $0.t <= x }!.chapter
-    }
-
-    func testExtraRoundsPositiveExtendsRoundAndShiftsChapters() {
-        // +2 rounds at t=60 (inside power-round chapter 2, round = 4.5 s) → shift +9 s
-        let s = runEnergise(extraRoundsAt: (60, 2))
-        XCTAssertEqual(chapter(near: 105, in: s), 2, "chapter 3 starts late (109 s)")
-        XCTAssertEqual(chapter(near: 110, in: s), 3)
-        XCTAssertEqual(chapter(near: 153, in: s), 3, "chapter 4 starts late (154 s)")
-        XCTAssertEqual(chapter(near: 155, in: s), 4)
-    }
-
-    func testExtraRoundsClampedSoLandKeeps15s() {
-        // +10 rounds would shift +45 s → clamped to 20 s so Land = 180 − 165 = 15 s
-        let s = runEnergise(extraRoundsAt: (60, 10))
-        XCTAssertEqual(chapter(near: 164, in: s), 3)
-        XCTAssertEqual(chapter(near: 166, in: s), 4, "Land starts at 165 s (min 15 s landing)")
+    func testExtraRoundsPositiveAddsToCountdown() {
+        let s = runEnergiseCountdown(extraRounds: 2)
+        // world 1 power round: base countdown at t=46 is ceil((22-6)/4.5)=4 → +2 = "6"
+        let at46 = s.first { $0.t >= 46 }!.cue
+        XCTAssertEqual(at46, "6", "extraRounds adds breaths to the round countdown")
     }
 
     func testExtraRoundsNegativeEndsCountdownEarly() {
-        // −1 round at t=60 → shift −4.5 s → chapter 3 starts at 95.5 s
-        let s = runEnergise(extraRoundsAt: (60, -1))
-        XCTAssertEqual(chapter(near: 94, in: s), 2)
-        XCTAssertEqual(chapter(near: 96, in: s), 3, "countdown ended early")
+        let s = runEnergiseCountdown(extraRounds: -99)
+        // cut: remaining + extraRounds ≤ 0 → countdown shows nothing
+        let at46 = s.first { $0.t >= 46 }!.cue
+        XCTAssertEqual(at46, "", "negative extraRounds ends the countdown early")
     }
 
     // MARK: - Nudge priority over countdown
@@ -148,11 +142,15 @@ final class AdaptiveSessionTests: XCTestCase {
         controller.startSession(program: .forIntent(.energize))
         var t = 1.0 / 60.0
         var sawNudgeInCountdown = false
-        while t <= 145 {
-            if abs(t - 70) < 1.0 / 120 { controller.state.adapt.nudge = "Eyes open. Sit tall." }
+        while t <= 80 {
+            var w = controller.state.world
+            if t >= 40, w.index < 1 { w.index = 1; w.name = "Fire" }
+            w.timeInWorld = t - 40
+            controller.state.world = w
+            if abs(t - 50) < 1.0 / 120 { controller.state.adapt.nudge = "Eyes open. Sit tall." }
             replay.now = t
             controller.tick()
-            if t >= 70, t < 100 {   // power-round chapter: cue would be a number
+            if t >= 50, t < 62 {   // world-1 power round: cue would be a number
                 XCTAssertEqual(controller.state.experience.cue, "Eyes open. Sit tall.")
                 sawNudgeInCountdown = true
             }

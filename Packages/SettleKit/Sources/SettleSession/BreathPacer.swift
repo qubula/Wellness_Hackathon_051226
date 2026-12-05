@@ -29,6 +29,11 @@ public final class BreathPacer {
 
     public var segments: [Segment]
 
+    /// When set, this provider decides the (pre-adaptation) pattern for a cycle starting
+    /// at `t` — used by SessionController for world-driven chapters (docs/pivot.md),
+    /// where chapter boundaries are dynamic. When nil, segments are used.
+    public var patternProvider: ((TimeInterval) -> BreathPattern)?
+
     /// Computed cycle chain. Cycles are only ever appended (never recomputed), so a cycle
     /// keeps the pattern it started with even if segments/adaptation change later.
     private struct Cycle {
@@ -86,9 +91,10 @@ public final class BreathPacer {
     /// Pattern of the segment at `t`, without evolution.
     public func pattern(at t: TimeInterval) -> BreathPattern { segment(at: t).pattern }
 
-    /// Pattern for a cycle STARTING at `t`: the segment's start/end patterns interpolated
-    /// by progress through the segment. This is what makes the breath evolve every cycle.
+    /// Pattern for a cycle STARTING at `t`: the provider's pattern if set, else the
+    /// segment's start/end patterns interpolated by progress through the segment.
     public func patternForCycle(at t: TimeInterval) -> BreathPattern {
+        if let provider = patternProvider { return provider(t) }
         let seg = segment(at: t)
         if let ep = seg.endPattern, seg.end.isFinite, seg.end > seg.start {
             let p = min(max((t - seg.start) / (seg.end - seg.start), 0), 1)

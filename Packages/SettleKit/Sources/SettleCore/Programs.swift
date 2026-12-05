@@ -1,10 +1,12 @@
 import Foundation
 
 // The 7 experience programs (docs/experience.md §2 table, v3 §6 evolution stories).
-// 3-minute sessions: 5 chapters at 0 / 20 / 55 / 100 / 145 s (end 180 s), fixed
-// intensities 0.5 / 0.8 / 1.0 / 1.1 / 0.5, no subtitle lines (v3 "no chatter").
-// Each chapter has a start AND end pattern: the pacer interpolates them by chapter
-// progress at every cycle start, so the breath evolves a little every cycle.
+// Pivot C (docs/pivot.md): chapters map to ROLES, not the clock — 0 = Arrive (0–10 s),
+// 1–3 = worlds 0–2 (rhythm / deepen / peak), 4 = Land (the 15 s closing). The `start`
+// values below are nominal only; SessionController tracks the real world times.
+// Intensities 0.5 / 0.8 / 1.0 / 1.1 / 0.5, no subtitle lines (v3 "no chatter").
+// Each chapter has a start AND end pattern: the pacer interpolates them by progress at
+// every cycle start (world progress within a world), so the breath evolves every cycle.
 public extension SessionProgram {
 
     /// The program for an intent.

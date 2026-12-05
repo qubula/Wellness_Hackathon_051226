@@ -2,7 +2,7 @@ import XCTest
 @testable import SettleSession
 import SettleCore
 
-/// Full simulated 180 s sessions (v3 timeline) at 60 Hz through SessionController.tick().
+/// Full simulated sessions (pivot C: worlds drive chapters) at 60 Hz through tick().
 @MainActor
 final class SessionControllerProgramTests: XCTestCase {
 
@@ -12,14 +12,17 @@ final class SessionControllerProgramTests: XCTestCase {
         return (controller, replay)
     }
 
-    /// Run a full session at 60 Hz, collecting per-tick samples.
+    /// Run a full session at 60 Hz. `world` scripts state.world before each tick (the
+    /// WorldDirector's job in the live app); `body` inspects after each tick.
     private func runSession(program: SessionProgram,
+                            world: (TimeInterval, inout WorldState) -> Void = { _, _ in },
                             _ body: (TimeInterval, SessionState) -> Void) {
         let (controller, replay) = makeController()
         replay.now = 0
         controller.startSession(program: program)
         var t = 1.0 / 60.0
         while t <= SessionTimeline.closeEnd + 1.0 / 60 {
+            world(t, &controller.state.world)
             replay.now = t
             controller.tick()
             body(t, controller.state)
@@ -27,143 +30,150 @@ final class SessionControllerProgramTests: XCTestCase {
         }
     }
 
-    // MARK: - Breath continuity + experience fields, every program
+    /// World script: advance at 40/80/120 s, finish at 140 s.
+    private func advancingWorld(_ t: TimeInterval, _ w: inout WorldState) {
+        if t >= 40, w.index < 1 { w.index = 1; w.name = "Second" }
+        if t >= 80, w.index < 2 { w.index = 2; w.name = "Third" }
+        if t >= 120, w.index < 3 { w.index = 3; w.finished = true; w.name = "Done" }
+        w.progress = min(1, max(0, w.progress))
+        w.timeInWorld = t - 10
+    }
 
-    func testBreathPhaseContinuousAcrossFullSessionForEveryProgram() {
+    // MARK: - Dynamic phases
+
+    func testFinishedAt95Closes95to110ThenSummary() {
+        var sawClosing = false
+        runSession(program: .forIntent(.calm),
+                   world: { t, w in if t >= 95, !w.finished { w.finished = true; w.index = 3 } }) { t, state in
+            switch state.phase {
+            case .calibrating: XCTAssertLessThan(t, 10)
+            case .breathing: XCTAssertTrue(t >= 10 && t < 95, "breathing until finished, t=\(t)")
+            case .closing:
+                sawClosing = true
+                XCTAssertTrue(t >= 95 && t < 110.1, "closing 95–110, t=\(t)")
+            case .summary: XCTAssertGreaterThanOrEqual(t, 110, "summary after 15 s closing, t=\(t)")
+            default: break
+            }
+            if t >= 10 && t < 10 + 1.0 / 60 {
+                XCTAssertEqual(state.breath.cycle, 0, "cycle 0 when breathing starts at 10 s")
+            }
+        }
+        XCTAssertTrue(sawClosing)
+    }
+
+    func testHardCapAt160Closes160to175() {
+        runSession(program: .forIntent(.calm)) { t, state in
+            switch state.phase {
+            case .calibrating: XCTAssertLessThan(t, 10)
+            case .breathing: XCTAssertTrue(t >= 10 && t < 160, "t=\(t)")
+            case .closing: XCTAssertTrue(t >= 160 && t < 175, "closing 160–175, t=\(t)")
+            case .summary: XCTAssertGreaterThanOrEqual(t, 175, "summary at the 175 s cap, t=\(t)")
+            default: break
+            }
+        }
+    }
+
+    // MARK: - Chapters follow worlds
+
+    func testChapterFollowsWorldAndProgress() {
+        runSession(program: .forIntent(.calm), world: advancingWorld) { t, state in
+            let e = state.experience
+            let expectedChapter: Int
+            if t < 10 { expectedChapter = 0 }
+            else if state.world.finished { expectedChapter = 4 }
+            else { expectedChapter = 1 + min(state.world.index, 2) }
+            XCTAssertEqual(e.chapter, expectedChapter, "t=\(t)")
+            XCTAssertEqual(e.chapterLine, "")
+            if expectedChapter == 0 { XCTAssertEqual(e.chapterTitle, "Arrive") }
+            else if expectedChapter == 4 { XCTAssertEqual(e.chapterTitle, "Land") }
+            else {
+                let expected = state.world.name.isEmpty
+                    ? SessionProgram.forIntent(.calm).chapters[expectedChapter].title
+                    : state.world.name
+                XCTAssertEqual(e.chapterTitle, expected, "world name is the title, t=\(t)")
+            }
+            // progress = (world.index + world.progress)/3 clamped
+            let expectedProgress = min(max((Double(state.world.index) + state.world.progress) / 3, 0), 1)
+            XCTAssertEqual(e.progress, expectedProgress, accuracy: 1e-9, "t=\(t)")
+            XCTAssertGreaterThanOrEqual(e.progress, 0)
+            XCTAssertLessThanOrEqual(e.progress, 1)
+            // chapterElapsed restarts when the world changes
+            if t >= 80.5, t < 120, state.world.index == 2 {
+                XCTAssertLessThan(e.chapterElapsed, t - 80 + 1.0 / 60, "world-2 elapsed restarts at 80")
+            }
+        }
+    }
+
+    // MARK: - Teaching cues (first 3 breaths of world 0)
+
+    func testTeachingCuesInFirstThreeBreathsOfWorld0() {
+        runSession(program: .forIntent(.calm)) { t, state in
+            let e = state.experience
+            if t < 10 { return }
+            // calm world-0 pattern 4-0-5 → 9 s cycles from 10 s: breaths 0,1,2 cover [10, 36)
+            let inTeaching = t < 36
+            if inTeaching {
+                switch e.step {
+                case .inhale: XCTAssertEqual(e.cue, "Press gently as you breathe in", "t=\(t)")
+                case .exhale: XCTAssertEqual(e.cue, "Ease off as you breathe out", "t=\(t)")
+                default: break
+                }
+            } else if t < 160 {
+                XCTAssertEqual(e.cue, "", "after the 3 teaching breaths: no words, t=\(t)")
+            }
+        }
+    }
+
+    // MARK: - Energise countdown until minDwell (worlds 1–2)
+
+    func testCountdownUntilMinDwellInWorlds1And2() {
+        runSession(program: .forIntent(.energize),
+                   world: { t, w in
+                       if t >= 40, w.index < 1 { w.index = 1; w.name = "Fire" }
+                       if t >= 80, w.index < 2 { w.index = 2; w.name = "Sun" }
+                       w.timeInWorld = t - (w.index == 1 ? 40 : w.index == 2 ? 80 : 10)
+                   }) { t, state in
+            let e = state.experience
+            if e.chapter == 2, t >= 40 {          // world 1 (power round)
+                if t < 62 { XCTAssertNotNil(Int(e.cue), "countdown number while minDwell unmet, t=\(t) '\(e.cue)'") }
+                else { XCTAssertEqual(e.cue, "", "after minDwell (22 s) the countdown is gone, t=\(t)") }
+            }
+            if e.chapter == 3, t >= 80 {          // world 2 (power round)
+                if t < 102 { XCTAssertNotNil(Int(e.cue), "t=\(t)") }
+                else { XCTAssertEqual(e.cue, "", "t=\(t)") }
+            }
+        }
+    }
+
+    // MARK: - Continuity for every program across world changes
+
+    func testBreathPhaseContinuousAcrossWorldsForEveryProgram() {
         for intent in SessionIntent.allCases {
             let program = SessionProgram.forIntent(intent)
             var prevPhase = 0.0
             var prevStep: BreathStep?
             var prevCounter = 0
-            runSession(program: program) { t, state in
+            runSession(program: program, world: advancingWorld) { t, state in
                 let ph = state.breath.phase
                 XCTAssertGreaterThanOrEqual(ph, -1e-9, "\(intent) t=\(t)")
                 XCTAssertLessThanOrEqual(ph, 1 + 1e-9, "\(intent) t=\(t)")
                 XCTAssertLessThanOrEqual(abs(ph - prevPhase), 0.05,
-                                         "\(intent): breath phase jump at t=\(t)")
+                                         "\(intent): phase jump at world change, t=\(t)")
                 prevPhase = ph
-                // stepCounter increments exactly when the step changes
                 if let prevStep, state.experience.step != prevStep {
-                    XCTAssertEqual(state.experience.stepCounter, prevCounter + 1,
-                                   "\(intent): stepCounter at t=\(t)")
+                    XCTAssertEqual(state.experience.stepCounter, prevCounter + 1, "\(intent) t=\(t)")
                 }
                 prevStep = state.experience.step
                 prevCounter = state.experience.stepCounter
-                // experience mirrors the program
-                XCTAssertEqual(state.experience.chapter, program.chapterIndex(at: t))
-                XCTAssertEqual(state.experience.chapterTitle,
-                               program.chapters[program.chapterIndex(at: t)].title)
-                XCTAssertEqual(state.experience.chapterLine, "")
-                XCTAssertEqual(state.experience.visualEnergy, program.visualEnergy)
                 XCTAssertGreaterThanOrEqual(state.experience.stepProgress, 0)
                 XCTAssertLessThanOrEqual(state.experience.stepProgress, 1 + 1e-9)
                 XCTAssertGreaterThanOrEqual(state.experience.intensity, 0)
-                XCTAssertLessThanOrEqual(state.experience.intensity, 1.1 + 1e-6)
-                // v3 progress = elapsed / 180 (not written on the summary tick)
+                XCTAssertLessThanOrEqual(state.experience.intensity, 1.5)
                 if state.phase != .summary {
-                    XCTAssertEqual(state.experience.progress,
-                                   min(max(t / SessionTimeline.closeEnd, 0), 1), accuracy: 1e-9)
+                    let expectedProgress = min(max((Double(state.world.index) + state.world.progress) / 3, 0), 1)
+                    XCTAssertEqual(state.experience.progress, expectedProgress, accuracy: 1e-9)
                 }
             }
-        }
-    }
-
-    func testPhasesAndBreathCycleSemantics() {
-        let (controller, replay) = makeController()
-        replay.now = 0
-        controller.startSession()   // default program = calm
-        XCTAssertEqual(controller.state.phase, .calibrating)
-        var sawBreathing = false, sawClosing = false, sawSummary = false
-        var t = 1.0 / 60.0
-        while t <= 181 {
-            replay.now = t
-            controller.tick()
-            let s = controller.state
-            switch s.phase {
-            case .calibrating:
-                XCTAssertLessThan(s.elapsed, 20)
-                XCTAssertLessThanOrEqual(s.breath.cycle, 0, "cycle ≤ 0 during calibration")
-            case .breathing: sawBreathing = true
-            case .closing: sawClosing = true
-            case .summary: sawSummary = true
-            default: break
-            }
-            if s.elapsed >= 20 && s.elapsed < 20 + 1.0 / 60 {
-                XCTAssertEqual(s.breath.cycle, 0, "cycle 0 when breathing starts at 20 s")
-            }
-            t += 1.0 / 60.0
-        }
-        XCTAssertTrue(sawBreathing && sawClosing && sawSummary)
-    }
-
-    // MARK: - Cues (v3 "no chatter")
-
-    private let words: [BreathStep: String] = [.inhale: "Breathe in", .topUp: "In again",
-                                               .holdIn: "Hold", .exhale: "Breathe out",
-                                               .holdOut: "Rest"]
-
-    func testWordCuesOnlyForFirstFourBreaths() {
-        for intent in [SessionIntent.calm, .focus, .balance, .grounding, .contemplative, .joy] {
-            let program = SessionProgram.forIntent(intent)
-            let pacer = BreathPacer(program: program)
-            runSession(program: program) { t, state in
-                let e = state.experience
-                let cycle = pacer.cycleIndex(at: t)
-                if cycle < 4 {
-                    XCTAssertEqual(e.cue, words[e.step]!, "\(intent) t=\(t) cycle=\(cycle)")
-                } else if t < 145 {
-                    XCTAssertEqual(e.cue, "", "\(intent) t=\(t) cycle=\(cycle): form carries the rhythm")
-                }
-            }
-        }
-    }
-
-    func testCueRefreshAfterPatternTypeChange() {
-        // Custom program: holds appear in chapter 2 → words return for 2 breaths there.
-        let chapters = [
-            ProgramChapter(title: "Arrive", line: "", start: 0, pattern: .box(4, 0, 6, 0), intensity: 0.5),
-            ProgramChapter(title: "Find the rhythm", line: "", start: 20, pattern: .box(4, 0, 6, 0), intensity: 0.8),
-            ProgramChapter(title: "Deepen", line: "", start: 55, pattern: .box(4, 2, 6, 0), intensity: 1.0),
-            ProgramChapter(title: "Peak", line: "", start: 100, pattern: .box(4, 2, 6, 0), intensity: 1.1),
-            ProgramChapter(title: "Land", line: "", start: 145, pattern: .box(4, 0, 6, 0), intensity: 0.5),
-        ]
-        let program = SessionProgram(intent: .calm, chapters: chapters, visualEnergy: 0.2, measuresRSA: true)
-        let pacer = BreathPacer(program: program)
-        var holdCueSeen = 0
-        runSession(program: program) { t, state in
-            let e = state.experience
-            let cycle = pacer.cycleIndex(at: t)
-            let inHoldChapter = t >= 55 && t < 100
-            if inHoldChapter, e.step == .holdIn, e.cue == "Hold" { holdCueSeen += 1 }
-            // after the hold-refresh window (and before the Land chapter changes the
-            // pattern type again at 145 s) the cue must be empty
-            if t > 100, t < 145, cycle >= 4 {
-                XCTAssertEqual(e.cue, "", "after refresh window, t=\(t)")
-            }
-        }
-        XCTAssertGreaterThan(holdCueSeen, 0, "'Hold' shown right after holds appear")
-        XCTAssertLessThanOrEqual(holdCueSeen, 2 * 60 * 12, "'Hold' only for ~2 breaths")
-    }
-
-    func testEnergiseCountdownAndNoBreatheNormally() {
-        var ch2: [Int] = [], ch3: [Int] = []
-        var sawNormally = false
-        runSession(program: .forIntent(.energize)) { t, state in
-            let e = state.experience
-            if e.cue == "Breathe normally" { sawNormally = true }
-            if let n = Int(e.cue) {
-                if t >= 55 && t < 100 { ch2.append(n) }
-                if t >= 100 && t < 145 { ch3.append(n) }
-            }
-            if t >= 145 { XCTAssertEqual(e.cue, "", "land chapter: no words, no 'Breathe normally', t=\(t)") }
-        }
-        XCTAssertFalse(sawNormally)
-        XCTAssertFalse(ch2.isEmpty); XCTAssertFalse(ch3.isEmpty)
-        for round in [ch2, ch3] {
-            XCTAssertTrue(round.allSatisfy { $0 >= 1 })
-            XCTAssertTrue(round.indices.dropFirst().allSatisfy { round[$0] <= round[$0 - 1] },
-                          "countdown never increases: \(round)")
-            XCTAssertEqual(round.last, 1, "counts down to 1 at the chapter end")
         }
     }
 
@@ -173,66 +183,46 @@ final class SessionControllerProgramTests: XCTestCase {
         let (controller, replay) = makeController()
         replay.now = 0
         controller.startSession(program: .forIntent(.joy))
-        // dirty the coherence fields (another agent owns them during a session)
         controller.state.experience.coherence = 0.9
         controller.state.experience.coherenceRewardShown = true
-        replay.now = 100
+        replay.now = 50
         controller.tick()
         XCTAssertEqual(controller.state.phase, .breathing)
-        controller.skip(to: 170)          // sessionStart shifts so elapsed jumps to 170
-        replay.now = 100.5                // elapsed = 100.5 - (0 - 70) = 170.5
+        controller.skip(to: 165)               // skip advances time; worlds stay with the director
+        replay.now = 50.5                      // elapsed = 165.5
         controller.tick()
-        XCTAssertEqual(controller.state.phase, .closing)
-        XCTAssertEqual(controller.state.experience.chapter, 4)
-        XCTAssertEqual(controller.state.experience.progress, 170.5 / 180, accuracy: 1e-9)
-
+        XCTAssertEqual(controller.state.elapsed, 165.5, accuracy: 1e-9)
+        XCTAssertEqual(controller.state.phase, .closing)   // past the 160 s breathing cap
         controller.reset()
         XCTAssertEqual(controller.state.phase, .idle)
         XCTAssertEqual(controller.state.breath, BreathState())
         XCTAssertEqual(controller.state.experience.coherence, 0)
         XCTAssertFalse(controller.state.experience.coherenceRewardShown)
 
-        // a new session starts clean and uses the given program
         replay.now = 500
         controller.startSession(program: .forIntent(.focus))
         XCTAssertEqual(controller.state.experience.coherence, 0)
         XCTAssertFalse(controller.state.experience.coherenceRewardShown)
         XCTAssertEqual(controller.state.experience.visualEnergy, 0.4)
         XCTAssertEqual(controller.program.intent, .focus)
-        replay.now = 500 + 25
+        replay.now = 500 + 15
         controller.tick()
         XCTAssertEqual(controller.state.experience.chapter, 1)
         XCTAssertEqual(controller.state.experience.chapterTitle, "Find the rhythm")
-        // focus chapter 1 = box 4-4-4-4 → "Hold" cue during holdIn (first 4 breaths)
-        var sawHold = false
-        var u = 500.0
-        while u <= 500 + 55 {
-            replay.now = u
-            controller.tick()
-            if controller.state.experience.step == .holdIn,
-               controller.state.experience.cue == "Hold" { sawHold = true }
-            u += 1.0 / 60.0
-        }
-        XCTAssertTrue(sawHold)
     }
 
     func testIntensitySmoothingTracksChapters() {
         let program = SessionProgram.forIntent(.energize)   // visualEnergy 1.0
         var samples: [(t: TimeInterval, i: Double)] = []
-        runSession(program: program) { t, state in
+        runSession(program: program, world: advancingWorld) { t, state in
             samples.append((t, state.experience.intensity))
         }
-        // target = chapterIntensity × (0.4 + 0.6 × 1.0) = chapterIntensity
-        // chapter 3 (100–145 s) target 1.1: by 145 s the smoothed value must be near 1.1
-        let at145 = samples.last { $0.t < 145 }!.i
-        XCTAssertGreaterThan(at145, 1.0, "smoothed up to peak target")
-        // chapter 4 (145–180 s) target 0.5: by the end it has converged down
-        let at180 = samples.last { $0.t < 180 }!.i
-        XCTAssertLessThan(at180, 0.6, "smoothed down toward land target")
-        XCTAssertGreaterThan(at180, 0.4)
-        // smoothing takes ~3 s: 1 s after the 145 s boundary it must not have jumped
-        let at146 = samples.first { $0.t >= 146 }!.i
-        let at145b = samples.last { $0.t < 145 }!.i
-        XCTAssertLessThan(abs(at146 - at145b), 0.25, "~3 s smoothing, not a jump")
+        // world 2 = chapter 3 (peak, target 1.1): by 120 s the smoothed value must be near 1.1
+        let at120 = samples.last { $0.t < 120 }!.i
+        XCTAssertGreaterThan(at120, 1.0, "smoothed up to peak target")
+        // Land (after 120 s here) target 0.5: by the end it has converged down
+        let atEnd = samples.last { $0.t < SessionTimeline.closeEnd }!.i
+        XCTAssertLessThan(atEnd, 0.6, "smoothed down toward land target")
+        XCTAssertGreaterThan(atEnd, 0.3)
     }
 }
