@@ -9,7 +9,7 @@ struct SphereView: View {
 
     var body: some View {
         GeometryReader { geo in
-            TimelineView(.animation) { timeline in
+            TimelineView(.animation(minimumInterval: nil, paused: state.phase == .summary)) { timeline in
                 // Visual time runs faster for energetic programs (integrated, so speed changes never jump).
                 let t = clock.advance(to: timeline.date, speed: 0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4))
                 let theme = ThemeAnimator.shared.current(at: timeline.date)
