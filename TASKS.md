@@ -9,7 +9,7 @@ Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents ru
 | `SessionController` + `BreathPacer` (4 s in / 6 s out) | `SettleSession` | Claude Code | done (v1) | M1 |
 | App shell, `SphereView`, `SessionUI` | `App/Settle` | Claude Code | doing | M1 → M6 |
 | `SoundEngine` | `SettleSound` | Mistral (sound agent), Claude Code tuning | done (tuning left) | M1 |
-| `CameraPulse` (+ camera-free `PulseProcessor` for replay) | `SettleCamera` | Mistral (camera agent) | doing | M2 |
+| `CameraPulse` (+ camera-free `PulseProcessor` for replay) | `SettleCamera` | Mistral (camera agent) | done (validate live vs tap-along) | M2 |
 | `TrackpadSensor` (pulse timeboxed 45 min) | `SettleTrackpad` | Mistral (trackpad agent) | done (pressure scale to check live) | M3 |
 | `SignalFusion`, `CalmScore`, `Tuner` | `SettleFusion`, `SettleCalm`, `SettleTuner` | Mistral (logic agent) | done | M3–M4 |
 | `SessionRecorder` + `ReplayMode` | `SettleRecording` | Mistral (recorder agent) | doing | M2–M7 |
