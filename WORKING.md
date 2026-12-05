@@ -1,6 +1,6 @@
 # Project
 
-Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the camera reads your pulse, and you can watch your body calm down. Deadline 16:30, feature freeze 14:30.
+Settle: a 3-minute laptop reset where a form and sound breathe with you, the camera reads your pulse, and you can watch your body calm down. Deadline 16:30, feature freeze 14:30.
 
 Flow: Ideas → (Questions, only if unclear) → To build → Building now → Built
 
@@ -36,10 +36,11 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 - Check trackpad pressure scale with real fingers. Claude Code.
 - Record a real session as the demo replay (`demo.json`).
 - Demo hardening (M7): cold launch under 30 s, full 5 min without crash, bright and dim light.
-- After the build is settled: video, README, tagline. Drafts are parked in `video/` and `README.md`.
+- After the build is settled: video and tagline (README is done in the formatting pass). Video drafts in `video/` are v1-era and need a rewrite against docs/experience.md + docs/adaptive.md.
 
 ## Built
 
+- Repo formatting pass (16:30, on Kuba's go): README rewritten for the final v3 + adaptive product with a screenshot gallery, 13 real app renders added under `docs/media/`, docs index + architecture updated to shipped state, video drafts marked v1-era.
 - v3 experience: 3-min sessions, 7 goal-specific programs that evolve every breath (breath, visuals, sound), 5-part arc, live heart–breath sync with visible reward, trackpad haptics, no chatter.
 - Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
 - Testing: typing logic unit-tested (backspace, Return, Esc). `tools/snapshots.sh` renders every screen to PNG so layout is checked before handover.
