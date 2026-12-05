@@ -24,7 +24,11 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- (nothing: v3 is ready for Kuba to try)
+- Adaptive loop (Kuba: the pulse feels like a gimmick; the body should steer the session). Strategy: [docs/adaptive.md](docs/adaptive.md). Baseline in the first 20 s, then body state (arousal, drowsiness, restlessness) from heart-rate trend, trackpad tension, head motion and eyes. A director changes breath, pace, visuals and sound toward the goal and logs why. Personal settings carry over to the next session.
+  - Eye tracking (openness, blinks, PERCLOS drowsiness): Mistral (camera agent).
+  - Body-state estimator + director + personalisation + summary story: Mistral (logic agent).
+  - Breath applies the adaptations: Mistral (programs agent). Sound: Mistral (sound agent).
+  - Body-state label under BPM, adaptive brightness: done. Summary "what Settle adjusted for you": next, Claude Code.
 
 ## To build
 
