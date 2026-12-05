@@ -25,7 +25,6 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 ## Building now
 
 - Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
-- Fix: trackpad library listens to the Touch Bar instead of the trackpad, so fingers never start a session. Trackpad agent is switching to the trackpad device directly.
 - Design v1 is in, waiting for Kuba's feedback: grainy OKLab gradient fields, light or dark per intent, soft gradient forms with sprayed edges, serif type, blur transitions, type-to-start, glass pills. Next pass: per-intent shape/pace mapping, summary polish. Claude Code.
 
 ## To build
@@ -40,6 +39,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
+- Testing: typing logic unit-tested (backspace, Return, Esc). `tools/snapshots.sh` renders every screen to PNG so layout is checked before handover.
 - Audit (12:33): session flow, breathing, tuner and sound all work once started. Breathing now starts at second 0, not after a still 30 s.
 - Intent picker v1 (chips + text field), colour-state presets, on-device resolver.
 - Shapes: SDF shader with 5 forms, one/few/many, slow morphs.
