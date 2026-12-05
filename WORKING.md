@@ -24,11 +24,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- v3 (Kuba 13:20: too long, monotonous, AI-sounding text). Spec: [docs/experience.md §6](docs/experience.md).
-  - 3-minute sessions, breathing that evolves every cycle, almost no cue text: Mistral (programs agent).
-  - Tuner silent (no "trying a variation"), timelines and summaries for 3 min: Mistral (logic agent).
-  - Sound that evolves per goal: Mistral (sound agent).
-  - Visual story per goal (Relax gathers into one, Energise splits into many, Focus converges into a line, Balance two become one, Ground sinks to rest, Reflect noise → ring, Joy lifts), no chatter: done, Claude Code.
+- (nothing: v3 is ready for Kuba to try)
 
 ## To build
 
@@ -42,6 +38,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- v3 experience: 3-min sessions, 7 goal-specific programs that evolve every breath (breath, visuals, sound), 5-part arc, live heart–breath sync with visible reward, trackpad haptics, no chatter.
 - Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
 - Testing: typing logic unit-tested (backspace, Return, Esc). `tools/snapshots.sh` renders every screen to PNG so layout is checked before handover.
 - Audit (12:33): session flow, breathing, tuner and sound all work once started. Breathing now starts at second 0, not after a still 30 s.

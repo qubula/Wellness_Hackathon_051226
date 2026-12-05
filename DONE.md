@@ -28,3 +28,4 @@
 - 13:10 Design v2 (Claude Code): experience spec (docs/experience.md) + contracts; chapter titles/progress, cues/countdown, coherence visuals, per-intent forms, vivid Energise. Coherence meter + tuner (Mistral). Waiting: programs engine, sound/haptics.
 - 13:15 Experience v2 complete: programs engine, sound per program + haptics, coherence meter wired. Full test suite green. Relaunched for Kuba.
 - 13:32 v3 visuals (Claude Code): per-goal evolution stories in Evolution.swift + shader spread/yOffset/order, tuner/pulse text removed, progress line for 3 min. Snapshot-checked. Agents on 3-min timeline, per-breath evolution, evolving sound.
+- 13:40 v3 complete and relaunched: 3-min programs evolving per breath, silent tuner, evolving sound, visual stories. All package tests green.
