@@ -36,3 +36,4 @@
 - 14:30 Onboarding steps 1→2 (Claude Code), snapshot-checked.
 - 14:40 Journey layer (Claude Code). Trackpad click: no system changes; design workaround.
 - 15:02 Pivot C complete + audited (633 tests, live session end to end, 2 fixes). Relaunched.
+- 15:12 Visuals v5 from Kuba's inspo (Claude Code), snapshot-checked, relaunched.
