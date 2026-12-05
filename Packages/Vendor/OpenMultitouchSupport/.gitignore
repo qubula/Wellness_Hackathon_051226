@@ -11,6 +11,5 @@ Packages.resolved
 .build/
 
 # Framework
-*.framework/
 *.zip
 build/
