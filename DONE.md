@@ -37,3 +37,4 @@
 - 14:40 Journey layer (Claude Code). Trackpad click: no system changes; design workaround.
 - 15:02 Pivot C complete + audited (633 tests, live session end to end, 2 fixes). Relaunched.
 - 15:12 Visuals v5 from Kuba's inspo (Claude Code), snapshot-checked, relaunched.
+- 15:20 Single morphing form, no press-to-breathe (Kuba feedback). Tests 633 green, snapshots checked.
