@@ -143,10 +143,13 @@ final class SoundSynth {
     private var tickT: Double = -1, tickPhase: Double = 0
     private var sweepT: Double = -1, sweepDur: Double = 1.2, sweepF0: Double = 0, sweepF1: Double = 0, sweepPhase: Double = 0
 
-    // Coherence bloom voice (3× root) + balance partner voice.
+    // Coherence bloom voice (3× root) + balance partner voice + drowsy shimmer voice.
     private var bloomPhase: Double = 0
     private var partnerPhase: Double = 0
     private var partnerGainSm: Double = 0
+    private var shimmerPhase: Double = 0
+    private var shimmerGainSm: Double = 0
+    private var offsetSm: Double = 0
 
     // Smoothers (per-sample one-poles).
     private var levelSm: Double = 0
@@ -225,7 +228,9 @@ final class SoundSynth {
         lt = LayerTargets(pad: lt.pad * evo.layerMult, pulse: lt.pulse * evo.layerMult,
                           tick: lt.tick * evo.layerMult, bells: lt.bells * evo.layerMult)
         let baseHzEff = effectiveBaseHz(baseHz, evo)   // C9 floor ≥ 150 Hz
-        let brightnessEff = min(1, (brightness + evo.brightnessAdd + 0.30 * energy) * evo.brightnessMult)
+        // Director's sound-brightness offset (−0.2…+0.2) + energy boost, all smoothed per sample.
+        let brightnessEff = min(1, max(0, (brightness + evo.brightnessAdd + 0.30 * energy) * evo.brightnessMult))
+        let shimmerOn = p.bodyDrowsy && (p.intent == .focus || p.intent == .energize)   // awakening shimmer
         let lfo1Rate = 0.05 * (1 + 2.5 * energy)     // energise: faster LFOs
         let lfo2Rate = 0.073 * (1 + 2.0 * energy)
         // Holds (holdIn/holdOut): the pad sustains with a slow gentle shimmer, no gaps.
@@ -295,6 +300,8 @@ final class SoundSynth {
             tickLayerSm += (lt.tick - tickLayerSm) * layerCoef
             bellLayerSm += (lt.bells - bellLayerSm) * layerCoef
             coherenceSm += (min(max(p.coherence, 0), 1) - coherenceSm) * coherenceCoef
+            offsetSm += (min(max(p.soundBrightnessOffset, -0.2), 0.2) - offsetSm) * layerCoef
+            shimmerGainSm += ((shimmerOn ? 1 : 0) - shimmerGainSm) * coherenceCoef
 
             lfo1Phase += lfo1Rate / sr; if lfo1Phase >= 1 { lfo1Phase -= 1 }
             lfo2Phase += lfo2Rate / sr; if lfo2Phase >= 1 { lfo2Phase -= 1 }
@@ -304,7 +311,7 @@ final class SoundSynth {
             // Breath-locked swell / width / filter movement.
             let swell = (1 - p.breathDepth) * 0.72 + p.breathDepth * (0.45 + 0.55 * breathSm)
             let width = 0.25 + 0.75 * breathSm
-            var cutoff = (260 + 4200 * brightnessEff) * (0.6 + 0.8 * breathSm)
+            var cutoff = (260 + 4200 * min(1, brightnessEff + offsetSm)) * (0.6 + 0.8 * breathSm)
             if cutoff > sr * 0.45 { cutoff = sr * 0.45 }
             cutoffSm += (cutoff - cutoffSm) * cutoffCoef
             let a = 1 - exp(-2 * .pi * cutoffSm / sr)
@@ -355,6 +362,19 @@ final class SoundSynth {
             let airGain = airAmt * evo.airMult * levelSm * (0.25 + 0.75 * breathSm) * 0.05
             outL += (noiseLpL * 0.75 + wL * 0.10) * airGain
             outR += (noiseLpR * 0.75 + wR * 0.10) * airGain
+
+            // Awakening shimmer (body label .drowsy during Focus/Energise): a gentle, brighter
+            // high voice (6× root, well above the 150 Hz floor) with a slow tremolo, post-filter
+            // so it stays bright. Fades in/out over ~2 s — never sudden.
+            if shimmerGainSm > 1e-4 {
+                var sph = shimmerPhase + baseHzEff * 6 / sr
+                sph -= floor(sph)
+                shimmerPhase = sph
+                let trem = 0.5 + 0.5 * sin(2 * .pi * (0.11 * (Double(i) / sr) + lfo2Phase))
+                let s = sin(2 * .pi * sph) * trem * 0.035 * shimmerGainSm * levelSm
+                outL += s * 0.7
+                outR += s * 0.9
+            }
 
             // Bells.
             for b in bells.indices {

@@ -29,6 +29,9 @@ final class SettleSoundSmokeTests: XCTestCase {
             state.experience.intensity = 1.0
             state.experience.visualEnergy = 1.0
             state.experience.coherence = 0.6
+            state.experience.progress = 0.5
+            state.adapt.soundBrightnessOffset = 0.15
+            state.body.label = .drowsy
             engine.tick(state: state)
         }
         // heartbeat off when smoothedBPM is nil

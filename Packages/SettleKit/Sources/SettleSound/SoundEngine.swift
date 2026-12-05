@@ -105,9 +105,10 @@ public final class SoundEngine: SessionModule {
         p.intensity = state.experience.intensity
         p.visualEnergy = state.experience.visualEnergy
         p.coherence = state.experience.coherence
-        // DECISION: `state.experience.progress` has not landed in SettleCore yet, so compute it
-        // here as elapsed / SessionTimeline.closeEnd (docs/experience.md §6 v3: p = elapsed/180).
-        p.progress = min(1, max(0, state.elapsed / SessionTimeline.closeEnd))
+        // DECISION: `state.experience.progress` now exists in SettleCore — use it directly.
+        p.progress = min(1, max(0, state.experience.progress))
+        p.soundBrightnessOffset = min(0.2, max(-0.2, state.adapt.soundBrightnessOffset))
+        p.bodyDrowsy = (state.body.label == .drowsy)
         if let prevId = state.tuner.previousPreset {
             // C1: ~8 s crossfade from the previous preset, driven by tuner.blend.
             let prev = Presets.preset(prevId)
