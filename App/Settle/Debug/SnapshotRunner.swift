@@ -23,9 +23,9 @@ enum SnapshotRunner {
     static func renderFilmFrames() {
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Settle/film")
-        try? FileManager.default.removeItem(at: root)
+        if !CommandLine.arguments.contains("--only-pulse") { try? FileManager.default.removeItem(at: root) }
         let size = CGSize(width: 1920, height: 1080)
-        func shot(_ name: String, frames: Int, intent: SessionIntent,
+        func shot(_ name: String, frames: Int, intent: SessionIntent, scale: CGFloat = 1,
                   _ build: (Int, Double, SessionState) -> (draft: String, result: IntentResult?, cards: [StoryCard])) {
             let dir = root.appendingPathComponent(name)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -37,7 +37,7 @@ enum SnapshotRunner {
                 let extra = build(f, x, state)
                 let view = SceneView(state: state, draft: extra.draft, resolving: false, result: extra.result, storyCards: extra.cards)
                     .frame(width: size.width, height: size.height)
-                let r = ImageRenderer(content: view); r.scale = 1
+                let r = ImageRenderer(content: view); r.scale = scale
                 if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
                    let png = rep.representation(using: .png, properties: [:]) {
                     try? png.write(to: dir.appendingPathComponent(String(format: "%03d.png", f)))
@@ -47,6 +47,18 @@ enum SnapshotRunner {
         }
         // 1. Say what you need: "help me unwind" typed out.
         let phrase = Array("help me unwind")
+        if CommandLine.arguments.contains("--only-pulse") {
+            shot("pulse2x", frames: 40, intent: .calm, scale: 2) { f, x, s in
+                s.phase = .breathing; s.elapsed = 40 + x * 6
+                s.breath = BreathState(phase: 0.5 - 0.5 * cos(x * 2 * .pi))
+                s.world.index = 0; s.world.name = "Tide"; s.world.progress = 0.5; s.world.timeInWorld = 15
+                s.experience.chapterElapsed = 10
+                let bpm = 79 - 7 * x
+                s.pulse = PulseReading(bpm: bpm, smoothedBPM: bpm, quality: 0.8, source: .camera)
+                return ("", nil, [])
+            }
+            NSApp.terminate(nil); return
+        }
         shot("type", frames: 45, intent: .calm) { f, _, _ in
             let n = min(phrase.count, f / 2)
             return (String(phrase.prefix(n)), nil, [])
@@ -93,6 +105,16 @@ enum SnapshotRunner {
             s.experience.step = .holdIn
             s.world.index = 1; s.world.name = "Tunnel"; s.world.timeInWorld = 20; s.world.transition = 1
             s.experience.chapterElapsed = 10
+            return ("", nil, [])
+        }
+        // 6b. Hi-res pulse shot for a deep zoom on the live BPM (2× scale).
+        shot("pulse2x", frames: 40, intent: .calm, scale: 2) { f, x, s in
+            s.phase = .breathing; s.elapsed = 40 + x * 6
+            s.breath = BreathState(phase: 0.5 - 0.5 * cos(x * 2 * .pi))
+            s.world.index = 0; s.world.name = "Tide"; s.world.progress = 0.5; s.world.timeInWorld = 15
+            s.experience.chapterElapsed = 10
+            let bpm = 79 - 7 * x
+            s.pulse = PulseReading(bpm: bpm, smoothedBPM: bpm, quality: 0.8, source: .camera)
             return ("", nil, [])
         }
         // 7. The story recap.
