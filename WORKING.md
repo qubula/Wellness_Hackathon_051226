@@ -4,33 +4,37 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Focus
 
-- M1 skeleton: Xcode app + SettleKit package, shared state, placeholder sphere and sound breathing on a 4 s in / 6 s out timer.
+- **Deadline 16:30 today.** Feature freeze 14:30. Schedule below.
+- Now: M1 skeleton + `SettleCore` contracts, so Mistral can start CameraPulse.
 - Kuba gathers UI inspiration. Final sphere and UI look waits for it.
 
 ## Decisions needed
 
 Write your answer after **→**. Once you answer, the AI moves the decision into Next (agreed) or Notes.
 
-- [ ] **Deadline**: what time are submissions due, and when is the demo? Needed for the feature freeze.
-  - **→** 
-- [ ] **Demo laptop**: is it this M1 (macOS 27.2)?
-  - **→** 
-- [ ] **Reference heart rate** for checking readings: Apple Watch, chest strap, or a phone fingertip app?
-  - **→** 
-- [ ] **GitHub**: add `origin` → `qubula/Wellness_Hackathon_051226` and push?
+- [ ] **Reference heart rate**: the Mac camera can't check itself, because that's the thing we're testing. Simplest independent check: count your pulse at wrist or neck for 30 s (×2) while the app shows its BPM. Or use a free phone fingertip app. OK with wrist count?
   - **→** 
 
 ## Next (agreed)
 
 - All proposals approved (P1–P6, S1–S7, C1–C10). Now part of [Architecture](ARCHITECTURE.md). Ownership in [Tasks](TASKS.md).
+- Demo laptop = Kuba's M1 (macOS 27.2). Newest SwiftUI APIs are OK.
 - Kuba: gather UI inspiration to show the feel of the experience.
-- Brief the Mistral agents (CameraPulse first) once the M1 skeleton and contracts are in.
-- C5: new tagline (draft in NOTES.md, Kuba to pick).
-- C10: schedule with feature freeze once the deadline is known.
+- C5: new tagline (drafts in NOTES.md, Kuba to pick).
+
+### Schedule (C10)
+| Time | Claude Code | Mistral agents |
+| --- | --- | --- |
+| 11:15–12:15 | M1: contracts, app shell, placeholder sphere, breath timer | Sound engine (breath pad) once contracts are in |
+| 12:15–13:30 | Sphere shader, session flow | M2 CameraPulse + recorder. M3 trackpad pressure/finger-down |
+| 13:30–14:30 | M5 summary, integration | M4 CalmScore + Tuner, replay, debug overlay. Video storyboard starts |
+| **14:30** | **Feature freeze.** Record demo sessions + video footage | |
+| 14:30–16:00 | M6 polish (visuals, sound) | Remotion video. README + docs |
+| 16:00–16:30 | M7 demo hardening, final push, submit | |
 
 ## AI proposals
 
-- (none open)
+- [ ] Cut the trackpad pulse attempt entirely (no 45 min timebox). The trackpad does finger-down + pressure/tension only. *Why:* with 5 h left, it's the riskiest item and the demo doesn't need it.
 
 ## My notes
 

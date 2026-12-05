@@ -2,7 +2,8 @@
 
 ## Environment (checked 5 Dec 2026, 11:03 GMT)
 - MacBook M1, macOS 27.2.1, Xcode 27.2, Swift 6.4.2. XcodeGen/Tuist not installed.
-- Repo: worktree branch `Qubula/bristleworm` (Orca default name). No git remote configured yet.
+- Repo: worktree branch `Qubula/bristleworm` (Orca default name). Remote `origin` = github.com/qubula/Wellness_Hackathon_051226. `main` and `Qubula/bristleworm` pushed. The local branch tracks `origin/main`.
+- Hackathon: deadline 16:30, 5 Dec. Demo on Kuba's M1.
 
 ## Evidence pointers (for README / video)
 - HRV biofeedback for stress/anxiety: Goessl, Curtiss & Hofmann 2017 meta-analysis (Psychological Medicine), large effect on self-reported stress/anxiety.
