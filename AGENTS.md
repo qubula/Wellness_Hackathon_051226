@@ -9,7 +9,7 @@ Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `W
 
 ## Working files
 4. All planning, status, architecture and coordination go into the markdown files, not chat.
-5. `WORKING.md` stays short and has two halves. **Top = Kuba's half** (what Kuba does): My ideas (inbox), Decisions needed, To tick: Kuba's proposals, To tick: AI proposals, My notes. **Bottom = AI status**: Focus, Next (agreed), Schedule, Links. Never put status above Kuba's half. Move finished work to `DONE.md` (one line each, with time).
+5. `WORKING.md` stays short, plain and in the same style (no emojis, no explanatory blurbs under headings). Order: Project, then Kuba's sections (My ideas (inbox), Decisions needed, Kuba's proposals, AI proposals, My notes), then `---`, then AI status (Focus, Next (agreed), Schedule, Links). Never put status above Kuba's sections. Move finished work to `DONE.md` (one line each, with time).
 6. Items under **AI proposals** are NOT agreed work until Kuba approves them (ticks the box or says so in chat). Then move them to **Next (agreed)**.
 7. Kuba mainly edits **My notes** and approves proposals. Agents edit everything else directly. Never delete Kuba's notes. Move them if needed.
 8. Put only blocking questions under **Decisions needed**. Format each as `- [ ] **Topic**: question`, followed by an indented answer line `  - **→** ` where Kuba writes the answer. When an answer is filled in, act on it and move the item to **Next (agreed)** or `NOTES.md`. AI proposals that need more than a tick get the same `**→**` line.
