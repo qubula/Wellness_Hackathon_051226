@@ -105,15 +105,26 @@ struct SceneView: View {
     var onDone: () -> Void = {}
 
     private var theme: Theme { ThemeAnimator.shared.to }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var introduced = SnapshotRunner.isActive
 
     var body: some View {
         ZStack {
             SphereView(state: state)
+                .scaleEffect(introduced || reduceMotion ? 1 : 0.92)
+                .opacity(introduced ? 1 : 0)
+                .animation(.smooth(duration: 1.4), value: introduced)
 
             VStack(spacing: 0) {
                 TopBar(state: state)
+                    .opacity(introduced ? 1 : 0)
+                    .animation(.smooth(duration: 0.8).delay(0.6), value: introduced)
                 Spacer()
                 BottomLines(state: state, draft: draft, resolving: resolving, result: result)
+                    .opacity(introduced ? 1 : 0)
+                    .blur(radius: introduced || reduceMotion ? 0 : 8)
+                    .offset(y: introduced || reduceMotion ? 0 : 10)
+                    .animation(.smooth(duration: 0.9).delay(0.35), value: introduced)
                     .padding(.bottom, state.phase == .idle ? 112 : 64)
             }
             .padding(.horizontal, 40)
@@ -121,6 +132,8 @@ struct SceneView: View {
 
             if state.phase == .idle {
                 SuggestionPills(selected: state.intent, onChoose: onChoose)
+                    .opacity(introduced ? 1 : 0)
+                    .animation(.smooth(duration: 0.8).delay(0.8), value: introduced)
                     .padding(28)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .transition(.blurReplace.combined(with: .opacity))
@@ -138,6 +151,7 @@ struct SceneView: View {
         .environment(\.colorScheme, theme.isLight ? .light : .dark)
         .animation(Motion.calm, value: state.phase)
         .animation(.smooth(duration: ThemeAnimator.duration), value: theme)
+        .onAppear { introduced = true }
     }
 }
 
@@ -246,6 +260,7 @@ private struct BottomLines: View {
                     .font(Type.display(state.phase == .breathing ? 40 : 34))
                     .tracking(-0.4)
                     .opacity(m.weak ? 0.42 : 0.92)
+                    .scaleEffect(state.phase == .breathing ? 0.96 + 0.06 * state.breath.phase : 1)
                     .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
                     .transition(.blurReplace.combined(with: .offset(y: 6)))
                 if state.phase == .idle && !draft.isEmpty { Caret() }
