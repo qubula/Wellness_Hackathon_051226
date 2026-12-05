@@ -245,4 +245,100 @@ final class AdaptiveTests: XCTestCase {
                        "Your heart rate ended about where it started.")
         XCTAssertEqual(AdaptSummary.bodyStory(baselineBPM: nil, endBPM: 65), "")
     }
+
+    // MARK: - Audit fixes (docs/audit.md)
+
+    /// No signals at all (camera dead, no face, no fingers): alignment 0, confidence ~0.
+    func testNoSignalsAlignmentZeroConfidenceLow() {
+        let state = SessionState()
+        let est = BodyStateEstimator()
+        est.start(state: state, clock: LiveClock())
+        let deadEyes: (TimeInterval) -> EyeReading = { _ in
+            EyeReading(openness: nil, opennessNorm: nil, blinkRate: 0, perclos: 0,
+                       blinkDuration: 0, headMotion: 0, quality: 0)
+        }
+        let noFingers: (TimeInterval) -> TouchReading = {
+            _ in TouchReading(fingersDown: false, fingerCount: 0, pressure: 0, tension: 0)
+        }
+        var t = 0.0
+        while t <= 90 {
+            state.phase = t < SessionTimeline.calibrateEnd ? .calibrating
+                : (t < SessionTimeline.breatheEnd ? .breathing : .closing)
+            state.elapsed = t
+            state.now = t
+            state.intent = .calm
+            state.breath = BreathState(phase: 0.5, inhaleSeconds: 5, exhaleSeconds: 5,
+                                       cycle: t < SessionTimeline.calibrateEnd ? 0 : Int((t - SessionTimeline.calibrateEnd) / 10))
+            state.pulse = PulseReading(bpm: nil, smoothedBPM: nil, beatTimes: [],
+                                       quality: 0, source: .camera)
+            state.eyes = deadEyes(t)
+            state.touch = noFingers(t)
+            est.tick(state: state)
+            t += 0.25
+        }
+        XCTAssertEqual(state.body.goalAlignment, 0)
+        XCTAssertLessThan(state.body.confidence, 0.05)
+    }
+
+    /// Director must not act (and log nothing) when body confidence < 0.35.
+    func testDirectorSkipsLowConfidence() {
+        let state = SessionState()
+        let dir = Director(userDefaults: freshUD())
+        dir.start(state: state, clock: LiveClock())
+        var t = 0.0
+        while t <= SessionTimeline.closeEnd + 1e-9 {
+            state.phase = t < SessionTimeline.calibrateEnd ? .calibrating
+                : (t < SessionTimeline.breatheEnd ? .breathing
+                : (t < SessionTimeline.closeEnd ? .closing : .summary))
+            state.elapsed = t; state.now = t; state.intent = .calm
+            let cyc = t < SessionTimeline.calibrateEnd ? 0 : Int((t - SessionTimeline.calibrateEnd) / 10)
+            state.breath = BreathState(phase: 0.5, inhaleSeconds: 5, exhaleSeconds: 5, cycle: cyc)
+            var b = BodyState()
+            b.arousal = 0.9          // looks alarming...
+            b.goalAlignment = -0.9   // ...and misaligned...
+            b.confidence = 0.2       // ...but the signals are missing -> do nothing
+            b.baselineBPM = 70
+            b.baselineReady = true
+            state.body = b
+            dir.tick(state: state)
+            t += 0.25
+        }
+        XCTAssertTrue(state.adapt.log.isEmpty)
+        XCTAssertEqual(state.adapt.exhaleExtra, 0)
+    }
+
+    /// Touch while typing (0–1 fingers, wildly varying pressure) must be ignored entirely;
+    /// the same variability while resting two fingers counts as restlessness.
+    func testTouchIgnoredWhileTyping() {
+        func run(fingers: Bool) -> BodyState {
+            let state = SessionState()
+            let est = BodyStateEstimator()
+            est.start(state: state, clock: LiveClock())
+            var t = 0.0
+            while t <= 90 {
+                state.phase = t < SessionTimeline.calibrateEnd ? .calibrating
+                    : (t < SessionTimeline.breatheEnd ? .breathing : .closing)
+                state.elapsed = t; state.now = t; state.intent = .calm
+                state.breath = BreathState(phase: 0.5, inhaleSeconds: 5, exhaleSeconds: 5,
+                                           cycle: t < SessionTimeline.calibrateEnd ? 0 : Int((t - SessionTimeline.calibrateEnd) / 10))
+                var ctx = BeatCtx()
+                state.pulse = pulse(hr: { _ in 70 }, rsaAmp: 0, ctx: &ctx, t: t)
+                state.eyes = EyeReading(openness: 0.3, opennessNorm: 1, blinkRate: 15, perclos: 0.02,
+                                        blinkDuration: 0.12, headMotion: 0.05, quality: 0.9)
+                // fidget starts after the baseline window; typing case has the same signal
+                let p = 0.5 + 0.45 * sin(t * 9)
+                let ten = t < 40 ? 0.2 : 0.9
+                state.touch = TouchReading(fingersDown: fingers, fingerCount: fingers ? 2 : 1,
+                                           pressure: p, tension: ten)
+                est.tick(state: state)
+                t += 0.25
+            }
+            return state.body
+        }
+        let typing = run(fingers: false)
+        let resting = run(fingers: true)
+        XCTAssertLessThan(typing.restlessness, 0.2)      // typing ignored
+        XCTAssertNotEqual(typing.label, .restless)
+        XCTAssertGreaterThanOrEqual(resting.restlessness, 0.35)  // resting fidget counts
+    }
 }

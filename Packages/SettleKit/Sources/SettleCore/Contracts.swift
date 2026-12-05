@@ -138,9 +138,10 @@ public struct SessionSummary: Codable, Sendable, Equatable {
     }
 }
 
-/// Fixed session timeline (brief §3). Seconds since session start.
+/// Session timeline (pivot C). Arrive 0–10 s, then worlds until WorldState.finished (≈ 2 min,
+/// hard cap breatheEnd), then a 15 s landing. closeEnd is the hard cap of the whole session.
 public enum SessionTimeline {
-    public static let calibrateEnd: TimeInterval = 20
+    public static let calibrateEnd: TimeInterval = 10
     public static let breatheEnd: TimeInterval = 160
-    public static let closeEnd: TimeInterval = 180
+    public static let closeEnd: TimeInterval = 175
 }

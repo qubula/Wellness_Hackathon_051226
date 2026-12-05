@@ -15,12 +15,12 @@ public final class Tuner: SessionModule {
     // MARK: Plan (C1, v3: 3-minute session, 20/160/180 s timeline)
 
     public static let trialCount = 3
-    /// Each trial lasts ~35 s; the first ~8 s are ignored for scoring.
-    public static let trialDuration: TimeInterval = 35
+    /// Each trial lasts ~30 s; the first ~8 s are ignored for scoring.
+    public static let trialDuration: TimeInterval = 30
     public static let trialSkip: TimeInterval = 8
     /// Breathing starts at elapsed 20 s (SessionTimeline.calibrateEnd).
     public static let breathingStart: TimeInterval = SessionTimeline.calibrateEnd
-    /// Trials occupy [20, 125); from 125 s the best preset is kept through closing (180 s).
+    /// Trials occupy [10, 100); from 100 s the best preset is kept through closing (175 s).
     public static let settleElapsed: TimeInterval = breathingStart + Double(trialCount) * trialDuration
     /// Crossfade length on every preset switch.
     public static let crossfadeSeconds: TimeInterval = 6

@@ -62,6 +62,8 @@ Tempo is per program (`visualEnergy`). Calm programs move like water, Energise m
 - `ProgramChapter` gained `endPattern: BreathPattern?`; `BreathPacer` interpolates start→end pattern by chapter progress at each cycle start (still only switching at cycle ends, phase stays 0 there → continuous). Stories per the §6 table (Relax 4/5→4/8, Focus holds 4→5, Ground 4-2-6→4-2-7, Reflect 4/8→4/9, Energise 3/3→1.5/1.5→1.2/1.2 with countdown on chapters 2–3, Balance 5/5, Joy sigh 2+1+5).
 - Cues (v3): word cues only for the first 4 breaths of the session and the first 2 breaths after a pattern-type change; otherwise "". Power-round chapters count the remaining breaths in the chapter (exact count on the cycle chain). "Breathe normally" removed.
 - `ExperienceState.progress` = elapsed/closeEnd (0…1), filled every tick.
+- Adaptive (13:48, docs/adaptive.md): `BreathPattern.adapted(exhaleExtra:holdExtra:paceScale:)` (new file `SettleSession/AdaptiveBreath.swift`) is applied by `BreathPacer` only at cycle starts — the pacer is now a class that caches the cycle chain, so past cycles keep their frozen pattern and the phase never jumps when `state.adapt` changes. `paceScale` divides step durations (clamped 0.8…1.3), `exhaleExtra` adds to exhale, `holdExtra` to existing holds only (durations clamped ≥ 0). Energise `extraRounds` shifts the countdown (negative ends it early). `experience.intensity`/`visualEnergy` add `energyOffset` (clamped ≥ 0); a non-empty `adapt.nudge` wins over the breath cue.
+- Pivot C (14:52, docs/pivot.md): phases are calibrating 0–10 s → breathing until `state.world.finished` or the 160 s cap → closing (tracked `closingStart`, exactly 15 s) → summary (175 s hard cap). Chapters follow worlds: 0 Arrive, 1–3 = worlds 0–2 (title = `state.world.name`), 4 Land; `chapterElapsed` restarts per world; patterns evolve by `state.world.progress` via the pacer's `patternProvider` (still only at cycle starts). `experience.progress` = (world.index + world.progress)/3 clamped. Teaching cues in the first 3 breaths of world 0 ("Press gently as you breathe in" / "Ease off as you breathe out"); Energise counts breaths until the world's minDwell in worlds 1–2.
 
 ## 6. v3 (Kuba, 13:20): shorter, always evolving, no chatter
 
@@ -82,3 +84,27 @@ Kuba's feedback on v2: "better, but very long. Each section is monotonous. 'Tryi
 | Ground | floating → resting | 4-2-6 → 4-2-7 | the form sinks slowly from above centre to below centre, gets heavier (square, less spin) | gets lower and denser |
 | Reflect | noise → pattern | 4/8 → 4/9 | a field of many slowly aligns into a ring (orbit layout) | bells become sparser, more space |
 | Joy | lift | sigh 2+1+5 | three forms rise and bounce on each top-up, getting brighter | brighter, bells on top-ups |
+
+## 7. Every signal shapes the picture (Kuba, 14:20)
+
+The director makes discrete decisions (breath, pace), and every signal also has a continuous, visible effect:
+
+| Signal | Effect |
+| --- | --- |
+| Session progress + goal alignment | Colours travel from the start palette to the goal palette (Relax: sky → dusk lavender; Energise: amber → hot coral and yellow; Focus: indigo → crisp teal; Balance: green → sage teal; Reflect: plum → night blue; Ground: brown → warm earth; Joy: gold → pink-gold). They travel faster when your body is moving toward the goal. |
+| Breath | The whole screen breathes (field lightness and scale), not just the centre. Soft peripheral attention, no fixed stare. |
+| Heart rate (confident) | A faint heartbeat at the screen edges (interoception: heartbeat-synced visuals increase body awareness, Aspell et al. 2013). Low amplitude, ≤ 2 Hz, no flicker. |
+| Trackpad grip | Gripping squeezes the form and roughens its edge. Letting go lets it bloom. Visible tension release. |
+| Eyes | Focus/Energise and drowsy: the field lifts brighter. Relax and eyes closing: the field dims gently (it's fine to close your eyes). |
+| Restlessness / drowsiness | Calm programs slow their visual tempo when you're restless. Alert programs speed up when you're drowsy. |
+| Coherence | Edge goes from sprayed to smooth and luminous, a heartbeat ring appears, the reward line shows once. |
+
+## 8. The journey layer (Kuba, 14:35: "super boring and static, should feel almost psychedelic, the whole screen pulsing visibly")
+
+The whole screen is now the experience, not just the centre:
+- **Breath you can follow anywhere:** the whole field zooms toward you on the in-breath and recedes on the out-breath, and ripple bands travel outward on the in-breath and inward on the out-breath, across the full screen. The lightness swing is stronger.
+- **Flowing colour:** a domain-warped (liquid) colour field cycles through the goal's palette in OKLab, faster for Energise and Joy, slow for Relax and Ground.
+- **The journey, by arc:** Arrive is already moving (fog plus ripples, no dead first 20 s). Rhythm → Deepen → Peak: warp and colour cycling grow, and a slowly rotating **kaleidoscope** opens (3 → 8 segments, per goal). Focus becomes a **tunnel** of rounded squares zooming in. Land: everything dissolves back to one calm form.
+- Heartbeat at the edges is stronger as the journey deepens.
+- Safety: no flashes. Motion and colour change are continuous, luminance changes stay slow (breath and heartbeat ≤ 2 Hz).
+- CPU ~20 % on M1.

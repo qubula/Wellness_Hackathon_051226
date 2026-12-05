@@ -18,7 +18,10 @@ public struct PulseProcessorConfig: Sendable {
     /// Minimum spacing between two accepted peaks (max detectable rate ~182 bpm). Enforced by
     /// skipping candidates after an accepted peak, NOT by the local-max window (which would
     /// reject true peaks on low-SNR signals when a nearby noise spike is higher).
-    public var refractorySeconds: Double = 0.33
+    /// 0.6 s (max 100 bpm): the dicrotic wave creates a secondary peak ~0.5–0.55 s after the
+    /// systolic peak on real faces; with 0.33 s the detector counted it and read 95–116 bpm
+    /// against a spectral truth of ~88. Resting-adult HR stays well below 100 bpm.
+    public var refractorySeconds: Double = 0.6
     /// Local-max window for peak candidacy (s). Small: at SNR ≈ 0 dB a noise spike inside the
     /// refractory window must not veto a true peak.
     public var peakWindowSeconds: Double = 0.10
@@ -48,7 +51,7 @@ public struct PulseProcessorConfig: Sendable {
     public var outlierFraction: Double = 0.18
     /// FFT sanity/quality window (s) and cadence.
     public var fftWindowSeconds: Double = 10
-    public var fftMinSeconds: Double = 4
+    public var fftMinSeconds: Double = 3
     public var fftEverySeconds: Double = 0.5
     public var fftLength: Int = 1024
     /// SNR: power within ±this Hz of the HR peak (and its 2nd harmonic) vs the rest of the band.
@@ -67,8 +70,12 @@ public struct PulseProcessorConfig: Sendable {
     public var smoothTauSeconds: Double = 6
     /// Confidence gate: quality must stay >= this for `confidenceSeconds` with >= `minBeats`
     /// beats before `bpm` is published (nil until then).
-    public var confidenceQuality: Double = 0.2
-    public var confidenceSeconds: Double = 5
+    public var confidenceQuality: Double = 0.15
+    /// Hard SNR floor (dB, EMA) for confidence accumulation: in-band spectral leakage of an
+    /// out-of-band tone and pure noise sit below this; a real pulse window is above it
+    /// (measured: still-face dumps have SNR mean ≈ 0…+1 dB, leakage/noise ≈ −1 dB and below).
+    public var confidenceSnrDb: Double = 0.0
+    public var confidenceSeconds: Double = 4
     /// Confidence also requires the FFT and beat BPM to agree this well: on noise-only input
     /// the two rarely agree, so bpm stays nil even if the quality gate flickers open.
     public var confidenceAgree: Double = 0.6
@@ -82,8 +89,27 @@ public struct PulseProcessorConfig: Sendable {
     /// `beatTimes` keeps the last this many seconds.
     public var beatWindowSeconds: Double = 60
     /// roiMotion value that maps to motion quality 0. Real Vision box jitter on a still face is
-    /// mean ≈ 0.02 / p95 ≈ 0.05 of face width, so 0.10 punished normal jitter too much.
-    public var motionFullScale: Double = 0.25
+    /// mean ≈ 0.02 / p95 ≈ 0.05 of face width, but spikes to 0.2–1.0 occur (measured on a 10 min
+    /// live dump), so the value is EMA-smoothed (motionTau) and the scale is generous; motion
+    /// degrades quality gracefully instead of hard-zeroing it.
+    public var motionFullScale: Double = 0.5
+    public var motionTau: Double = 0.5
+    /// qAgree never drops below this when both BPMs exist (disagreement degrades quality
+    /// gracefully; the published bpm falls back to the FFT peak instead).
+    public var qAgreeFloor: Double = 0.4
+    /// FFT stability: consecutive FFT-window BPMs must be within fftStableFreeBpm (scaling to
+    /// 0 at fftStableZeroBpm). On noise the FFT peak jumps between windows → qStable ≈ 0, which
+    /// is what keeps noise-only input from ever publishing a bpm.
+    public var fftStableFreeBpm: Double = 3
+    public var fftStableZeroBpm: Double = 15
+    /// EMA time constant (s) of the harmonic-checked FFT BPM used as the fallback reading.
+    public var fftSmoothTauSeconds: Double = 3
+    /// Harmonic check on the FFT peak: demote to f/2 ONLY if f is above harmonicMinBpm
+    /// (above the plausible resting-adult range, so f/2 stays > 55 bpm) AND the power at f/2
+    /// is at least harmonicPowerRatio x the peak power. DECISION: the earlier 0.25x rule halved
+    /// a real ~88 bpm pulse (subharmonic leakage) and the live app read 45–50 bpm.
+    public var harmonicMinBpm: Double = 110
+    public var harmonicPowerRatio: Double = 1.5
     /// Quality term used before the first FFT result exists (below the confidence threshold,
     /// so it can never unlock bpm on its own).
     public var qualityBeforeFFT: Double = 0.4
@@ -110,13 +136,15 @@ public struct PulseDiagnostics: Codable, Sendable, Equatable {
     public var roiMotion: Double
     /// Time (s) the quality has stayed >= confidenceQuality so far.
     public var confTime: Double
+    /// FFT-window stability (0...1): 1 when consecutive FFT BPMs agree, ≈0 on noise.
+    public var qStable: Double
 
     public init(snrDb: Double? = nil, fftBpm: Double? = nil, beatBpm: Double? = nil,
                 qSnr: Double = 0, qFace: Double = 0, qMotion: Double = 0, qAgree: Double = 0,
-                roiMotion: Double = 0, confTime: Double = 0) {
+                roiMotion: Double = 0, confTime: Double = 0, qStable: Double = 0) {
         self.snrDb = snrDb; self.fftBpm = fftBpm; self.beatBpm = beatBpm
         self.qSnr = qSnr; self.qFace = qFace; self.qMotion = qMotion; self.qAgree = qAgree
-        self.roiMotion = roiMotion; self.confTime = confTime
+        self.roiMotion = roiMotion; self.confTime = confTime; self.qStable = qStable
     }
 }
 
@@ -173,6 +201,10 @@ public final class PulseProcessor {
     private var lastFftT: Double = -1e9
     private var fftBpm: Double?
     private var snrDb: Double?
+    private var prevFftBpm: Double?
+    private var qStableEma: Double?
+    private var fftBpmEma: Double?
+    private var roiMotionEma: Double?
     /// EMA of snrDb (tau ≈ 3 s) so one noisy FFT window cannot crash the quality to 0.
     private var snrDbEma: Double?
 
@@ -261,6 +293,32 @@ public final class PulseProcessor {
         return bpmEffT
     }
 
+    /// The band-passed POS waveform over the last `seconds` (session-clock times), normalised
+    /// to −1…1. For the live UI waveform. Thread-safe.
+    public func recentWaveform(seconds: Double = 8) -> (times: [Double], values: [Double]) {
+        lock.lock()
+        defer { lock.unlock() }
+        let cutoff = (filtT.last ?? 0) - seconds
+        var times: [Double] = []
+        var values: [Double] = []
+        var peak = 0.0
+        for i in filtT.indices where filtT[i] >= cutoff {
+            times.append(filtT[i])
+            values.append(filtY[i])
+            peak = max(peak, abs(filtY[i]))
+        }
+        if peak > 1e-9 { values = values.map { $0 / peak } }
+        return (times, values)
+    }
+
+    /// Accepted beat times (session clock) within the last `seconds`. Thread-safe.
+    public func recentBeats(seconds: Double = 8) -> [Double] {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = lastAssembleT ?? filtT.last ?? 0
+        return beats.filter { $0 >= now - seconds }
+    }
+
     /// Live diagnostics of the quality computation (test panel / health.json). Thread-safe.
     public var diagnostics: PulseDiagnostics {
         lock.lock()
@@ -281,6 +339,10 @@ public final class PulseProcessor {
         fftBpm = nil
         snrDb = nil
         snrDbEma = nil
+        prevFftBpm = nil
+        qStableEma = nil
+        fftBpmEma = nil
+        roiMotionEma = nil
         lastFftT = -1e9
         lastFaceT = nil
         lastRoiMotion = 0
@@ -514,15 +576,39 @@ public final class PulseProcessor {
             let d = 0.5 * (a - c) / den2
             if abs(d) <= 1 { fPeak = (Double(bestK) + d) * binHz }
         }
+        // Harmonic check: if f/2 carries a comparable share of the power, the peak is the
+        // 2nd harmonic of the true HR (measured live: beat detector and FFT both locked onto
+        // ~2.4 Hz while the pulse was ~1.2 Hz).
+        if fPeak * 60.0 > config.harmonicMinBpm, fPeak / 2 >= config.bandLowHz {
+            let sub = powerAround(fPeak / 2 / binHz)
+            if sub >= config.harmonicPowerRatio * max(bestM, 1e-12) { fPeak /= 2 }
+        }
+        // FFT stability across windows (noise jumps, a real pulse does not).
+        if let prev = prevFftBpm {
+            let stable = clamp01(1 - max(0, abs(60.0 * fPeak - prev) - config.fftStableFreeBpm)
+                                 / (config.fftStableZeroBpm - config.fftStableFreeBpm))
+            qStableEma = qStableEma == nil ? stable : 0.5 * qStableEma! + 0.5 * stable
+        }
+        prevFftBpm = 60.0 * fPeak
         fftBpm = 60.0 * fPeak
+        // EMA of the FFT BPM = the fallback reading when beat detection disagrees.
+        let dtFft = max(0.1, now - lastFftT)
+        if fftBpmEma == nil {
+            fftBpmEma = fftBpm
+        } else {
+            fftBpmEma! += (fftBpm! - fftBpmEma!) * min(1, dtFft / config.fftSmoothTauSeconds)
+        }
         func powerAround(_ centerK: Double) -> Double {
             let c = Int(round(centerK))
+            let lo = max(kLo, c - halfBins)
+            let hi = min(kHi, c + halfBins)
+            guard lo <= hi else { return 0 } // center outside the band (e.g. after harmonic halving)
             var p = 0.0
-            for k in max(kLo, c - halfBins)...min(kHi, c + halfBins) { p += mags[k] }
+            for k in lo...hi { p += mags[k] }
             return p
         }
-        var pSig = powerAround(Double(bestK))
-        if 2.0 * fPeak <= config.bandHighHz { pSig += powerAround(2.0 * Double(bestK)) } // harmonic
+        var pSig = powerAround(fPeak / binHz)
+        if 2.0 * fPeak <= config.bandHighHz { pSig += powerAround(2.0 * fPeak / binHz) } // harmonic
         var pAll = 0.0
         for k in kLo...kHi { pAll += mags[k] }
         let pNoise = max(pAll - pSig, 1e-12)
@@ -555,18 +641,35 @@ public final class PulseProcessor {
 
         let qAgree: Double
         if let f = fftBpm, let b = beatBpm {
-            qAgree = clamp01(1.0 - max(0, abs(f - b) - config.agreeFreeBpm) / (config.agreeZeroBpm - config.agreeFreeBpm))
+            qAgree = max(config.qAgreeFloor,
+                         clamp01(1.0 - max(0, abs(f - b) - config.agreeFreeBpm) / (config.agreeZeroBpm - config.agreeFreeBpm)))
         } else {
             qAgree = 1.0
         }
 
-        let qMotion = clamp01(1.0 - lastRoiMotion / config.motionFullScale)
+        // Smoothed motion: single-frame roiMotion spikes must not hard-zero the quality.
+        if roiMotionEma == nil {
+            roiMotionEma = lastRoiMotion
+        } else {
+            roiMotionEma! += (lastRoiMotion - roiMotionEma!) * min(1.0, dt / config.motionTau)
+        }
+        let qMotion = clamp01(1.0 - (roiMotionEma ?? 0) / config.motionFullScale)
 
-        let quality = clamp01(qSnr * qFace * qMotion * qAgree)
+        let qStable = qStableEma ?? 0.0
+        // Disagreement degrades gracefully (floor) instead of hard-zeroing the quality.
+        let qAgreeEff: Double
+        if let f = fftBpm, let b = beatBpm {
+            qAgreeEff = max(config.qAgreeFloor,
+                            clamp01(1.0 - max(0, abs(f - b) - config.agreeFreeBpm) / (config.agreeZeroBpm - config.agreeFreeBpm)))
+        } else {
+            qAgreeEff = 1.0
+        }
+
+        let quality = clamp01(qSnr * qFace * qMotion * qAgreeEff * qStable)
 
         // No confidence accumulation before the first FFT: the neutral pre-FFT quality carries
         // no SNR evidence (measured: on noise-only input it let bpm publish before any FFT ran).
-        if snrDbEma != nil && quality >= config.confidenceQuality && qAgree >= config.confidenceAgree {
+        if let snrE = snrDbEma, snrE >= config.confidenceSnrDb && quality >= config.confidenceQuality {
             confTime += dt
         } else {
             // Hysteresis: brief quality dips (one noisy FFT window) do not reset the timer
@@ -593,7 +696,20 @@ public final class PulseProcessor {
             badTime = 0
         }
 
-        let bpm: Double? = (confident && !faceLostLong) ? beatBpm : nil
+        // Published bpm: beat-to-beat when it agrees with the FFT (S1 primary); otherwise the
+        // harmonic-checked, EMA-smoothed FFT peak as fallback — a plausible smoothed bpm beats
+        // none. DECISION: measured on a 10 min live dump where the beat detector locked onto a
+        // ~2.4 Hz artifact (beatBpm 144.6) while the FFT tracked the real pulse.
+        let fftSource = fftBpmEma ?? fftBpm
+        let useFallback = fftSource != nil
+            && (beatBpm == nil || abs(fftSource! - beatBpm!) > config.agreeFreeBpm + 2)
+        let publishedSource: Double? = useFallback ? fftSource : beatBpm
+        if useFallback, publishedSource != nil {
+            // Effective time of the fallback: FFT window midpoint plus half the EMA lag
+            // (otherwise the RSA swing appears lagged and the accuracy test sees it as error).
+            bpmEffT = now - config.fftWindowSeconds / 2 - config.fftSmoothTauSeconds / 2
+        }
+        let bpm: Double? = (confident && !faceLostLong) ? publishedSource : nil
         if let b = bpm {
             if smoothedBpm == nil {
                 smoothedBpm = b
@@ -609,9 +725,10 @@ public final class PulseProcessor {
 
         current = PulseReading(bpm: bpm, smoothedBPM: smoothedBpm, beatTimes: beatTimes,
                                quality: quality, source: config.source)
-        diag = PulseDiagnostics(snrDb: snrDbEma ?? snrDb, fftBpm: fftBpm, beatBpm: beatBpm,
-                                qSnr: qSnr, qFace: qFace, qMotion: qMotion, qAgree: qAgree,
-                                roiMotion: lastRoiMotion, confTime: confTime)
+        diag = PulseDiagnostics(snrDb: snrDbEma ?? snrDb, fftBpm: fftBpmEma ?? fftBpm, beatBpm: beatBpm,
+                                qSnr: qSnr, qFace: qFace, qMotion: qMotion, qAgree: qAgreeEff,
+                                roiMotion: roiMotionEma ?? lastRoiMotion, confTime: confTime,
+                                qStable: qStable)
         return current
     }
 

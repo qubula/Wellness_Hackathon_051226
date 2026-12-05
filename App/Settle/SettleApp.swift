@@ -9,7 +9,10 @@ struct SettleApp: App {
         WindowGroup("Settle") {
             ContentView()
                 .environment(model)
-                .task { if SnapshotRunner.isActive { SnapshotRunner.run() } }
+                .task {
+                    if CommandLine.arguments.contains("--film-frames") { SnapshotRunner.renderFilmFrames() }
+                    else if SnapshotRunner.isActive { SnapshotRunner.run() }
+                }
                 .frame(minWidth: 720, minHeight: 520)
                 .preferredColorScheme(.dark)
         }
@@ -28,6 +31,8 @@ struct SettleApp: App {
                     .keyboardShortcut("d", modifiers: [.command, .option])
                 Button("Toggle Replay") { model.toggleReplay() }
                     .keyboardShortcut("r", modifiers: [.command, .option])
+                Button("Show Break Nudge") { model.nudge.show(minutes: 52) }
+                    .keyboardShortcut("b", modifiers: [.command, .option])
             }
         }
     }
