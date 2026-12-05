@@ -25,7 +25,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 ## Building now
 
 - Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
-- Audit: why the session doesn't start (trackpad sends no data) and why breathing isn't seen. Claude Code.
+- Fix: trackpad library listens to the Touch Bar instead of the trackpad, so fingers never start a session. Trackpad agent is switching to the trackpad device directly.
 - Type-to-start: no text box. The user just starts typing and the words appear at the bottom centre. Apple-style suggestion pills sit in a bottom corner. Enter sends it to the on-device AI, which adjusts shape, colour, sound and motion pace. Claude Code (design/UI).
 - Light or dark per intent: OKLCH gradients (perceptually smooth), film grain, Apple-quality motion. Claude Code (design/UI).
 
@@ -41,6 +41,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Audit (12:33): session flow, breathing, tuner and sound all work once started. Breathing now starts at second 0, not after a still 30 s.
 - Intent picker v1 (chips + text field), colour-state presets, on-device resolver.
 - Shapes: SDF shader with 5 forms, one/few/many, slow morphs.
 - App shell, shared state, session flow (5 min), breathing 4 s in / 6 s out.

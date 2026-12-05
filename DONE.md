@@ -21,3 +21,4 @@
 - 12:40 Simplified WORKING.md: removed 'Kuba's proposals'. Kuba's inbox ideas are approved by default and go straight to Next (agreed). AI proposals are for the AI's own suggestions only.
 - 12:45 Restructured WORKING.md into a simple pipeline: Ideas → Questions → To build → Building now → Built. Decisions moved to NOTES.md.
 - 12:25 Camera fixed: exposure locked at startup froze a near-black frame, so no face was found. Now locks after 3 s and the face is found. The app writes health.json every 2 s for diagnosis. Remaining: quality stays 0, sent back to the camera agent.
+- 12:33 Audit: flow/breath/tuner/sound OK once started. Breath now starts at 0 s. Root causes found: (1) camera quality 0 → camera agent; (2) trackpad attached to the Touch Bar (surface 23212×810) → trackpad agent.
