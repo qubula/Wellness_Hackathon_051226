@@ -44,6 +44,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Removed the "01 — SPARK" numbering and the HEART · BREATH · EYES row. During a session: only the three thin world bars (top left), BPM (top right) and the breath cue.
 - Text steps back once the exercise starts: cue 36 pt (was 112), countdown 56, a new world's name 64 for a moment. The start screen stays large.
 - Smoothness root cause: the breath value was updated by a 60 Hz timer not synced to the display (~100 fps), so the form and background zoom moved in uneven steps. Now it's smoothed at render time. The breath-scaled text is removed. Measured ~100 fps, CPU ~26 %.
 - Lifting your fingers now visibly matters: the journey pauses (progress stops) and the big line says "Fingers back on the trackpad" until you return.
