@@ -50,6 +50,33 @@ struct Theme: Equatable {
         }
     }
 
+    /// Where the colours travel to as the session reaches its goal (docs/experience.md §7).
+    static func goal(_ intent: SessionIntent) -> Theme {
+        switch intent {
+        case .calm:          // cool sky → soft dusk lavender
+            return Theme(isLight: true, base: hex(0xF0E6E4), blobA: hex(0xE7D3DD), blobB: hex(0xD5D8EE),
+                         blobC: hex(0xF6EEEA), ink: hex(0x22213A), grain: 0.5, formCentre: hex(0x4B4E8F), formEdge: hex(0xB9B3DE))
+        case .focus:         // diffuse indigo → crisp teal
+            return Theme(isLight: false, base: hex(0x050A12), blobA: hex(0x0B2F3A), blobB: hex(0x0E4D4F),
+                         blobC: hex(0x0A1424), ink: hex(0xE4F4F2), grain: 0.35, formCentre: hex(0x9BF2E6), formEdge: hex(0x0F5C66))
+        case .energize:      // amber → hot coral and yellow
+            return Theme(isLight: true, base: hex(0xFFC23D), blobA: hex(0xFF7A45), blobB: hex(0xFFE36E),
+                         blobC: hex(0xFF5A3C), ink: hex(0x240A02), grain: 0.75, formCentre: hex(0xC81E0F), formEdge: hex(0xFFF8D6))
+        case .balance:       // green → sage teal
+            return Theme(isLight: true, base: hex(0xE4EEDF), blobA: hex(0xB4DDB9), blobB: hex(0xDCE8C2),
+                         blobC: hex(0xA9D6C7), ink: hex(0x183026), grain: 0.6, formCentre: hex(0x2E6E5A), formEdge: hex(0xD3EBD9))
+        case .contemplative: // plum → deep night blue
+            return Theme(isLight: false, base: hex(0x0B0B1C), blobA: hex(0x1E2150), blobB: hex(0x2A2060),
+                         blobC: hex(0x121433), ink: hex(0xE6E9FA), grain: 0.45, formCentre: hex(0xC9D4FF), formEdge: hex(0x2B2F6B))
+        case .grounding:     // brown → warm deep earth
+            return Theme(isLight: false, base: hex(0x120E0B), blobA: hex(0x3A2A1C), blobB: hex(0x2D3320),
+                         blobC: hex(0x4A3524), ink: hex(0xF1E7D8), grain: 0.55, formCentre: hex(0xE2C18D), formEdge: hex(0x3B2A1E))
+        case .joy:           // gold → pink-gold
+            return Theme(isLight: true, base: hex(0xFCEFE3), blobA: hex(0xF8C9C2), blobB: hex(0xF6DC9C),
+                         blobC: hex(0xFBD8E0), ink: hex(0x3A1620), grain: 0.6, formCentre: hex(0xD04E5C), formEdge: hex(0xFFEBC2))
+        }
+    }
+
     func mixed(_ other: Theme, _ t: Double) -> Theme {
         Theme(isLight: t < 0.5 ? isLight : other.isLight,
               base: base.mix(other.base, t), blobA: blobA.mix(other.blobA, t), blobB: blobB.mix(other.blobB, t),

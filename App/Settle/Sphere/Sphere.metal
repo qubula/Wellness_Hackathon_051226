@@ -192,13 +192,14 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      half4 bgBase, half4 bgA, half4 bgB, half4 bgC,
                                      float lightness, float grainAmount,
                                      float coherence, float energy,
-                                     float spread, float yOffset, float order) {
+                                     float spread, float yOffset, float order,
+                                     float squeeze, float bgLift, float screenPulse) {
     float minDim = min(size.x, size.y);
     float2 p0 = (pos - size * 0.5) / minDim;
     float2 p = p0 - float2(0.0, yOffset);
 
     // ---- background: OKLab blob field, slow drift (periods 40–90 s) ----
-    float2 w = p0 + 0.06 * float2(fbm(p0 * 1.6 + time * 0.012), fbm(p0 * 1.6 - time * 0.010 + 7.0));
+    float2 w = p0 * (1.0 - 0.06 * breath) + 0.06 * float2(fbm(p0 * 1.6 + time * 0.012), fbm(p0 * 1.6 - time * 0.010 + 7.0));
     float2 cA = float2(-0.42 + 0.10 * sin(time * 0.071), -0.30 + 0.08 * cos(time * 0.053));
     float2 cB = float2( 0.45 + 0.09 * cos(time * 0.061),  0.22 + 0.10 * sin(time * 0.047));
     float2 cC = float2( 0.05 + 0.12 * sin(time * 0.039),  0.48 + 0.07 * cos(time * 0.067));
@@ -206,6 +207,12 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     lab = mix(lab, toOklab(float3(bgA.rgb)), exp(-dot(w - cA, w - cA) / 0.16) * 0.95);
     lab = mix(lab, toOklab(float3(bgB.rgb)), exp(-dot(w - cB, w - cB) / 0.13) * 0.95);
     lab = mix(lab, toOklab(float3(bgC.rgb)), exp(-dot(w - cC, w - cC) / 0.11) * 0.90);
+    // Whole field breathes (soft, peripheral: you don't have to stare at the centre) and carries a
+    // faint heartbeat at the edges (interoception). Low amplitude, ≤ 2 Hz: no flicker.
+    float edge = smoothstep(0.25, 0.85, length(p0 * float2(1.0, 1.25)));
+    lab.x += 0.035 * (breath - 0.5) * (1.0 - 0.5 * edge);
+    lab.x += 0.030 * beat * screenPulse * edge;
+    lab.x += bgLift;
     float3 bg = fromOklab(lab);
 
     // ---- forms ----
@@ -216,7 +223,8 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     int nMax = min(max(nA, nB), 16);
     bool sameCount = (nA == nB);
 
-    float baseR = (0.165 + 0.085 * breath + 0.004 * beat) * mix(0.86, 1.0, intensity);
+    float baseR = (0.165 + 0.085 * breath + 0.004 * beat) * mix(0.86, 1.0, intensity) * (1.0 - 0.14 * squeeze);
+    grain = min(grain + 0.6 * squeeze, 1.0);                     // gripping → rougher edge
     float spin = rotation + time * 0.04;
 
     float3 coreC = float3(core.rgb), rimC = float3(rim.rgb);

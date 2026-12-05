@@ -11,8 +11,9 @@ struct SphereView: View {
         GeometryReader { geo in
             TimelineView(.animation(minimumInterval: nil, paused: state.phase == .summary)) { timeline in
                 // Visual time runs faster for energetic programs (integrated, so speed changes never jump).
-                let t = clock.advance(to: timeline.date, speed: 0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4))
-                let theme = ThemeAnimator.shared.current(at: timeline.date)
+                let t = clock.advance(to: timeline.date, speed: (0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4)) * Biofeedback(state: state).tempo)
+                let bio = Biofeedback(state: state)
+                let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
                 let forms = Self.formUniforms(state: state, date: timeline.date)
                 let lightness = ThemeAnimator.shared.lightness(at: timeline.date)
@@ -46,7 +47,10 @@ struct SphereView: View {
                         .float(Float(state.experience.visualEnergy)),
                         .float(forms.spread),
                         .float(forms.yOffset),
-                        .float(forms.order)
+                        .float(forms.order),
+                        .float(Float(bio.squeeze)),
+                        .float(Float(bio.bgLift)),
+                        .float(Float(bio.screenPulse))
                     ))
             }
         }
@@ -89,6 +93,38 @@ struct SphereView: View {
             f.countMorph = Float(pv.countProgress); f.spread = 1; f.order = 0
         }
         return f
+    }
+
+    /// Every body signal shapes the picture continuously (docs/experience.md §7), on top of the
+    /// director's discrete decisions.
+    @MainActor
+    struct Biofeedback {
+        /// How far the colours have travelled toward the goal palette (progress, sped up when the body is aligned).
+        var goalMix: Double
+        /// Visual tempo multiplier: restlessness slows calm programs down, drowsiness speeds alert ones up.
+        var tempo: Double
+        /// Trackpad grip squeezes the form (0 relaxed … 1 gripping). Letting go lets it bloom.
+        var squeeze: Double
+        /// Background lightness shift: drowsy in Focus/Energise → lift. Eyes closing in Relax → dim.
+        var bgLift: Double
+        /// Whole-screen heartbeat, faint (0…1). Only with a confident pulse.
+        var screenPulse: Double
+
+        init(state: SessionState) {
+            let inSession = state.phase == .calibrating || state.phase == .breathing || state.phase == .closing
+            let p = inSession ? min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1) : 0
+            let align = max(state.body.goalAlignment, 0)
+            let x = min(max((p - 0.08) / 0.65, 0), 1)
+            goalMix = inSession ? min(1, x * x * (3 - 2 * x) * (0.75 + 0.35 * align)) : 0
+            let alertGoal = state.intent == .focus || state.intent == .energize || state.intent == .joy
+            let drowsy = state.body.drowsiness, restless = state.body.restlessness
+            tempo = alertGoal ? 1 + 0.6 * drowsy : 1 - 0.45 * restless
+            let grip = state.touch.fingersDown ? min(max((state.touch.pressure - 0.25) / 0.5, 0), 1) : 0
+            squeeze = inSession ? max(grip, 0.6 * state.touch.tension) : 0
+            let eyesClosed = 1 - min(max(state.eyes.opennessNorm ?? 1, 0), 1)
+            bgLift = !inSession ? 0 : (alertGoal ? 0.12 * drowsy : -0.10 * eyesClosed * min(state.eyes.quality * 2, 1))
+            screenPulse = inSession ? min(1, state.pulse.quality * 2.5) : 0
+        }
     }
 
     /// Integrates visual time at a variable speed (no jumps when the speed changes).

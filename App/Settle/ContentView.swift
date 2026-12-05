@@ -18,10 +18,7 @@ struct ContentView: View {
         SceneView(state: state, draft: buffer.text, resolving: resolving, result: result,
                   health: model.health, onChoose: choose, onDone: { model.reset() })
             .contentShape(Rectangle())
-            .onTapGesture {
-                focused = true
-                if state.phase == .idle { model.start() }
-            }
+            .onTapGesture { focused = true }   // clicking never starts a session (Kuba): type, or rest fingers
             .focusable()
             .focused($focused)
             .focusEffectDisabled()
@@ -310,7 +307,7 @@ private struct BottomLines: View {
             if !draft.isEmpty { return (draft, false) }
             if resolving { return ("…", true) }
             if let result { return ("\(result.intent.displayName).", false) }
-            return ("What do you need right now?", true)
+            return ("", true)   // the typewriter shows example phrases
         case .calibrating, .breathing, .closing:
             return (state.experience.cue, false)
         case .summary:
@@ -324,7 +321,7 @@ private struct BottomLines: View {
             if !draft.isEmpty { return "Press Return" }
             if resolving { return "Tuning to you" }
             if let result { return result.reason ?? "Rest two fingers on the trackpad to begin" }
-            return "Start typing, or rest two fingers on the trackpad"
+            return "Type what you need, or rest two fingers on the trackpad"
         case .calibrating:
             return ""
         case .breathing:
@@ -350,6 +347,9 @@ private struct BottomLines: View {
                     .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
                     .transition(.blurReplace.combined(with: .offset(y: 6)))
                 if state.phase == .idle && !draft.isEmpty { Caret() }
+                if state.phase == .idle && draft.isEmpty && !resolving && result == nil {
+                    TypewriterHint().transition(.blurReplace)
+                }
             }
             .frame(height: 76)
             .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
@@ -365,6 +365,52 @@ private struct BottomLines: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 760)
+    }
+}
+
+/// Example phrases typed out with a human rhythm, so it's obvious you can just type (Kuba).
+private struct TypewriterHint: View {
+    private static let phrases = ["energise me", "a quick brain refresh", "help me unwind",
+                                  "I need to focus", "calm my racing mind", "lift my mood"]
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+            HStack(spacing: 2) {
+                Text(Self.text(at: tl.date.timeIntervalSince(start)))
+                    .font(Type.display(34)).tracking(-0.4).opacity(0.42)
+                Caret()
+            }
+        }
+    }
+
+    /// Deterministic typing: per-character jittered delays, hold, quick delete, pause.
+    static func text(at t: Double) -> String {
+        var clock = t
+        var idx = 0
+        while true {
+            let phrase = Array(phrases[idx % phrases.count])
+            var typeTimes: [Double] = []
+            var acc = 0.35
+            for (i, ch) in phrase.enumerated() {
+                let jitter = Double((i * 7919 + idx * 104729) % 97) / 97.0
+                acc += (ch == " " ? 0.16 : 0.07) + 0.09 * jitter
+                typeTimes.append(acc)
+            }
+            let typed = acc, hold = 1.8, del = 0.028 * Double(phrase.count), pause = 0.45
+            let total = typed + hold + del + pause
+            if clock < total {
+                if clock < typed { return String(phrase.prefix(typeTimes.filter { $0 <= clock }.count)) }
+                if clock < typed + hold { return String(phrase) }
+                if clock < typed + hold + del {
+                    let gone = Int((clock - typed - hold) / 0.028)
+                    return String(phrase.prefix(max(0, phrase.count - gone)))
+                }
+                return ""
+            }
+            clock -= total
+            idx += 1
+        }
     }
 }
 
