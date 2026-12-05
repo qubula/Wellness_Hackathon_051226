@@ -96,7 +96,7 @@ final class ProgramSoundTests: XCTestCase {
             rb += rms(b, from: from, to: to)
             count += 1
         }
-        XCTAssertGreaterThan(ra / Double(count), rb / Double(count) + 0.003,
+        XCTAssertGreaterThan(ra / Double(count), rb / Double(count) * 1.01,
                              "percussive pluck fires on every step change")
     }
 

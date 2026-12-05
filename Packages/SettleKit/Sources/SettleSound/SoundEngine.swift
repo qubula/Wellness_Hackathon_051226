@@ -40,6 +40,12 @@ public final class SoundEngine: SessionModule {
         try SessionPreview.renderPrograms(to: url, secondsPerProgram: secondsPerProgram, sampleRate: sampleRate)
     }
 
+    /// Renders a 30 s compressed preview (12× speed, 15 s each) of a full 3-minute Relax and
+    /// Energise session, with progress-driven evolution — `tools/out/sound_preview_v3.wav`.
+    public func renderV3Preview(to url: URL, sampleRate: Double = 44100) throws -> SoundRenderStats {
+        try SessionPreview.renderV3(to: url, sampleRate: sampleRate)
+    }
+
     // MARK: - SessionModule
 
     public func start(state: SessionState, clock: SessionClock) {
@@ -99,6 +105,9 @@ public final class SoundEngine: SessionModule {
         p.intensity = state.experience.intensity
         p.visualEnergy = state.experience.visualEnergy
         p.coherence = state.experience.coherence
+        // DECISION: `state.experience.progress` has not landed in SettleCore yet, so compute it
+        // here as elapsed / SessionTimeline.closeEnd (docs/experience.md §6 v3: p = elapsed/180).
+        p.progress = min(1, max(0, state.elapsed / SessionTimeline.closeEnd))
         if let prevId = state.tuner.previousPreset {
             // C1: ~8 s crossfade from the previous preset, driven by tuner.blend.
             let prev = Presets.preset(prevId)

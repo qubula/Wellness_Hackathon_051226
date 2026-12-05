@@ -38,6 +38,9 @@ struct SoundParams: Equatable, Sendable {
     var intensity: Double = 0.5
     var visualEnergy: Double = 0.2
     var coherence: Double = 0
+    /// Session progress 0…1 (elapsed / SessionTimeline.closeEnd). Drives the per-goal
+    /// continuous evolution (docs/experience.md §6 v3).
+    var progress: Double = 0
 }
 
 /// Lock-free single-writer / single-reader parameter block (seqlock).

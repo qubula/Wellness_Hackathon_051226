@@ -29,6 +29,66 @@ struct LayerTargets: Equatable {
     var bells: Double
 }
 
+/// Continuous per-goal evolution over session progress p = elapsed/180 (docs/experience.md §6 v3).
+/// Every field is a target; the synth smooths them per sample, so nothing clicks.
+struct Evolution: Equatable {
+    var baseHzMult: Double = 1      // pad pitch drift
+    var brightnessAdd: Double = 0
+    var brightnessMult: Double = 1 // filter darkening
+    var airMult: Double = 1
+    var bellsMult: Double = 1
+    var layerMult: Double = 1       // global layer drop (energise release)
+    var h2Boost: Double = 0         // 2nd-harmonic weight (ground)
+    var tickScale: Double = 1       // focus tick level
+    var partnerCents: Double = 0    // balance: second voice detune (minor third → unison)
+    var partnerGain: Double = 0
+    var bellTauScale: Double = 1    // reflect: more reverberant bells
+    var bellEvery: Int = 1          // reflect: sparser bells
+    var sweepDown: Bool = false     // energise land: sweep down instead of up
+    var sweepDur: Double = 1.2
+    var pluckScale: Double = 1
+}
+
+/// The per-goal sound story as a function of session progress (docs/experience.md §6 v3 table).
+/// C9: the effective pad fundamental is clamped ≥ 150 Hz (see `effectiveBaseHz`); weight that
+/// would live below that comes from the 2nd harmonic instead.
+func evolution(intent: SessionIntent, progress: Double) -> Evolution {
+    let p = min(max(progress, 0), 1)
+    var e = Evolution()
+    switch intent {
+    case .calm:                                            // Relax: settle, descend, darken, thin out
+        e.baseHzMult = pow(2, -2.0 * p / 12)               // pad descends ~2 semitones over the session
+        e.brightnessMult = 1 - 0.5 * p                     // filter darkens / warmer
+        if p > 0.55 { let k = min(1, (p - 0.55) / 0.45); e.airMult = 1 - 0.7 * k; e.bellsMult = 1 - 0.7 * k }
+    case .energize:                                        // Energise: ramp up, release at land
+        e.brightnessAdd = 0.35 * p
+        e.pluckScale = 0.6 + 0.4 * p                       // pluck density/strength follows the breath rounds
+        e.sweepDur = 1.2 + 1.2 * min(1, max(0, (p - 0.5) / 0.3))  // rising sweep builds into the peak
+        if p > 0.8 { let k = min(1, (p - 0.8) / 0.2); e.layerMult = 1 - 0.6 * k; e.sweepDown = true }
+    case .focus:                                           // Focus: noise floor drops, tick gets cleaner/quieter
+        e.airMult = 1 - 0.8 * p
+        e.tickScale = 1 - 0.6 * p
+    case .balance:                                         // Balance: minor third apart → unison by the peak
+        e.partnerCents = -300 * max(0, 1 - p / 0.65)
+        e.partnerGain = 0.8
+    case .grounding:                                       // Ground: lower and denser
+        e.baseHzMult = pow(2, -1.5 * p / 12)               // lower, but clamped ≥ 150 Hz (C9)
+        e.brightnessMult = 1 - 0.3 * p
+        e.h2Boost = 0.25 * p                               // density/weight from the 2nd harmonic
+    case .contemplative:                                   // Reflect: bells sparser, more reverberant
+        e.bellTauScale = 1 + 1.5 * p
+        if p > 0.4 { e.bellEvery = 2 }
+    case .joy:                                             // Joy: brighter; bells on each top-up (handled in render)
+        e.brightnessAdd = 0.3 * p
+    }
+    return e
+}
+
+/// Effective pad fundamental with the C9 laptop-speaker floor applied.
+func effectiveBaseHz(_ base: Double, _ evo: Evolution) -> Double {
+    max(base * evo.baseHzMult, 150.0)
+}
+
 /// The pure-DSP core of SoundEngine. No AVFAudio types in here, so it renders identically
 /// inside an `AVAudioSourceNode` callback (live) and in a plain loop (offline render / tests).
 ///
@@ -83,8 +143,10 @@ final class SoundSynth {
     private var tickT: Double = -1, tickPhase: Double = 0
     private var sweepT: Double = -1, sweepDur: Double = 1.2, sweepF0: Double = 0, sweepF1: Double = 0, sweepPhase: Double = 0
 
-    // Coherence bloom voice (3× root).
+    // Coherence bloom voice (3× root) + balance partner voice.
     private var bloomPhase: Double = 0
+    private var partnerPhase: Double = 0
+    private var partnerGainSm: Double = 0
 
     // Smoothers (per-sample one-poles).
     private var levelSm: Double = 0
@@ -97,6 +159,7 @@ final class SoundSynth {
     private var prevInhaling: Bool = true
     private var prevPhase: Double = 0
     private var prevStepCounter: Int = -1
+    private var prevStep: BreathStep = .inhale
 
     // Master chain. drive + tanh = soft clip; masterGain keeps the output conservative.
     private let drive: Double = 1.3
@@ -154,19 +217,26 @@ final class SoundSynth {
 
         // Program layers + energy (docs/experience.md). Layers enter/leave by chapter,
         // scaled by intensity; the per-sample smoothers (τ ≈ 1.2 s) make changes 2–4 s soft.
-        let lt = Self.layerTargets(intent: p.intent, chapter: p.chapter, intensity: p.intensity)
+        var lt = Self.layerTargets(intent: p.intent, chapter: p.chapter, intensity: p.intensity)
         let energy = min(max(p.visualEnergy, 0), 1)
-        let brightnessEff = min(1, brightness + 0.30 * energy - (p.intent == .grounding ? 0.10 : 0))
+
+        // Continuous per-goal evolution over session progress (docs/experience.md §6 v3).
+        let evo = evolution(intent: p.intent, progress: p.progress)
+        lt = LayerTargets(pad: lt.pad * evo.layerMult, pulse: lt.pulse * evo.layerMult,
+                          tick: lt.tick * evo.layerMult, bells: lt.bells * evo.layerMult)
+        let baseHzEff = effectiveBaseHz(baseHz, evo)   // C9 floor ≥ 150 Hz
+        let brightnessEff = min(1, (brightness + evo.brightnessAdd + 0.30 * energy) * evo.brightnessMult)
         let lfo1Rate = 0.05 * (1 + 2.5 * energy)     // energise: faster LFOs
         let lfo2Rate = 0.073 * (1 + 2.0 * energy)
         // Holds (holdIn/holdOut): the pad sustains with a slow gentle shimmer, no gaps.
         let shimmer = (p.step == .holdIn || p.step == .holdOut) ? 0.12 : 0.05
 
         for i in voices.indices {
-            voiceFreqs[i] = baseHz * voices[i].ratio * pow(2.0, voices[i].cents / 1200.0)
+            voiceFreqs[i] = baseHzEff * voices[i].ratio * pow(2.0, voices[i].cents / 1200.0)
         }
-        let h2 = 0.20 * (0.3 + 0.7 * brightnessEff)   // soft 2nd harmonic → warmth
-        let h3 = 0.07 * brightnessEff                 // faint 3rd harmonic → brightness
+        let partnerFreq = baseHzEff * pow(2.0, evo.partnerCents / 1200.0)
+        let h2 = min(0.5, 0.20 * (0.3 + 0.7 * brightnessEff) + evo.h2Boost)   // soft 2nd harmonic → warmth/weight
+        let h3 = 0.07 * brightnessEff                                        // faint 3rd harmonic → brightness
 
         // Per-sample one-pole smoothing coefficients (time constants in seconds).
         let levelCoef = 1 - exp(-1 / (sr * 0.05))
@@ -184,21 +254,35 @@ final class SoundSynth {
                 // Energise pluck: pitched up on inhale, down on exhale.
                 let mult: Double = (step == .inhale || step == .topUp) ? 1.335
                                  : (step == .exhale || step == .holdOut) ? 0.75 : 1.0
-                pluckT = 0; pluckF = baseHz * 4 * mult; pluckAmp = 0.14; pluckPhase = 0
+                pluckT = 0; pluckF = baseHzEff * 4 * mult; pluckAmp = 0.14 * evo.pluckScale; pluckPhase = 0
             }
             if tickLayerSm > 0.05 && levelSm > 0.05 {
                 tickT = 0; tickPhase = 0    // focus: soft tick at each box corner
             }
             if p.intent == .energize && step == .inhale && p.breathBPM > 12 && levelSm > 0.05 {
-                // Power round: filtered rising sweep through the round.
-                sweepT = 0; sweepDur = 1.2; sweepF0 = baseHz * 2; sweepF1 = baseHz * 8; sweepPhase = 0
+                // Power round: rising sweep through the round (builds into the peak; sweeps
+                // DOWN for the clear release at land).
+                sweepT = 0
+                sweepDur = evo.sweepDown ? 1.5 : evo.sweepDur
+                if evo.sweepDown { sweepF0 = baseHzEff * 8; sweepF1 = baseHzEff * 2 }
+                else { sweepF0 = baseHzEff * 2; sweepF1 = baseHzEff * 8 }
+                sweepPhase = 0
             }
+            // Joy: a bell on each top-up inhale (topUp → exhale transition).
+            if p.intent == .joy && prevStep == .topUp && step == .exhale
+                && bellsAmt * evo.bellsMult * bellLayerSm > 0.02 && levelSm > 0.05 {
+                strikeBell(baseHz: baseHzEff * 4, amount: bellsAmt * evo.bellsMult * bellLayerSm, tauScale: evo.bellTauScale)
+            }
+            prevStep = step
             prevStepCounter = p.stepCounter
         }
 
         // Bell strike: once per breath, at the top of the in-breath (inhale → exhale, phase ≈ 1).
-        if !p.isInhaling && prevInhaling && prevPhase > 0.8 && bellsAmt * bellLayerSm > 0.02 && levelSm > 0.05 {
-            strikeBell(baseHz: baseHz * 4, amount: bellsAmt * bellLayerSm)
+        // Reflect: sparser (every `bellEvery`-th cycle) and more reverberant with progress.
+        if !p.isInhaling && prevInhaling && prevPhase > 0.8
+            && bellsAmt * evo.bellsMult * bellLayerSm > 0.02 && levelSm > 0.05
+            && p.breathCycle % max(1, evo.bellEvery) == 0 {
+            strikeBell(baseHz: baseHzEff * 4, amount: bellsAmt * evo.bellsMult * bellLayerSm, tauScale: evo.bellTauScale)
         }
         prevInhaling = p.isInhaling
         prevPhase = p.breathPhase
@@ -237,13 +321,23 @@ final class SoundSynth {
                 padR += s * g * (1 - (1 - r) * width)
             }
             // Coherence bloom: a twelfth (3× root) voice fading in as the heart follows the breath.
-            var bph = bloomPhase + baseHz * 3.0 * pow(2.0, 4.0 / 1200.0) / sr
+            var bph = bloomPhase + baseHzEff * 3.0 * pow(2.0, 4.0 / 1200.0) / sr
             bph -= floor(bph)
             bloomPhase = bph
             let bloomG = 0.35 * coherenceSm * padLayerSm * padScale
             let bs = sin(2 * .pi * bph)
             padL += bs * bloomG * 0.7
             padR += bs * bloomG * 0.9
+            // Balance partner voice: starts a minor third below the root, converges to unison.
+            partnerGainSm += (evo.partnerGain * padScale * Self.partialGains[0] - partnerGainSm) * layerCoef
+            if partnerGainSm > 1e-4 {
+                var pph = partnerPhase + partnerFreq / sr
+                pph -= floor(pph)
+                partnerPhase = pph
+                let ps = sin(2 * .pi * pph) * partnerGainSm
+                padL += ps * 0.3
+                padR += ps * 0.8
+            }
 
             lpL += a * (padL - lpL)
             lpR += a * (padR - lpR)
@@ -258,7 +352,7 @@ final class SoundSynth {
             let wR = Self.randSigned(rngR)
             noiseLpL += airCoef * (wL - noiseLpL)
             noiseLpR += airCoef * (wR - noiseLpR)
-            let airGain = airAmt * levelSm * (0.25 + 0.75 * breathSm) * 0.05
+            let airGain = airAmt * evo.airMult * levelSm * (0.25 + 0.75 * breathSm) * 0.05
             outL += (noiseLpL * 0.75 + wL * 0.10) * airGain
             outR += (noiseLpR * 0.75 + wR * 0.10) * airGain
 
@@ -300,7 +394,7 @@ final class SoundSynth {
                 if tickT < 0.05 {
                     tickPhase += 2093 / sr    // C7, well above the 150 Hz speaker floor (C9)
                     let env = min(1, tickT / 0.002) * exp(-tickT / 0.012)
-                    let s = sin(2 * .pi * tickPhase) * env * 0.05 * tickLayerSm * levelSm
+                    let s = sin(2 * .pi * tickPhase) * env * 0.05 * evo.tickScale * tickLayerSm * levelSm
                     outL += s
                     outR += s
                 } else {
@@ -358,7 +452,7 @@ final class SoundSynth {
     }
 
     /// Strike a soft bell: a few inharmonic partials above the pad root, exponentially decaying.
-    private func strikeBell(baseHz: Double, amount: Double) {
+    private func strikeBell(baseHz: Double, amount: Double, tauScale: Double = 1) {
         let ratios: [Double] = [1.0, 2.76, 5.40, 8.93]
         let amps: [Double] = [0.50, 0.24, 0.11, 0.05]
         let taus: [Double] = [6.0, 4.0, 2.5, 1.5]
@@ -366,7 +460,7 @@ final class SoundSynth {
             bells[bellCursor] = BellVoice(
                 freq: baseHz * ratios[k],          // ≥ 4 × 150 Hz, comfortably above the laptop-speaker floor (C9)
                 amp: amps[k] * amount * 0.10,
-                tau: taus[k],
+                tau: taus[k] * tauScale,
                 t: 0,
                 phaseOffset: Double(k) * 1.3,
                 pan: k % 2 == 0 ? -0.4 : 0.4,

@@ -134,6 +134,86 @@ enum SessionPreview {
         return stats
     }
 
+    /// 30 s compressed preview (12× speed) of a full 3-minute Relax session followed by a full
+    /// 3-minute Energise session (docs/experience.md §6 v3: progress = elapsed/180 drives the
+    /// per-goal continuous evolution).
+    static func renderV3(to url: URL, sampleRate: Double = 44100) throws -> SoundRenderStats {
+        let sr = sampleRate
+        let half = 15.0            // seconds of audio per program
+        let speed: Double = 12     // 180 s session compressed into 15 s
+        let total = Int(2 * half * sr)
+        let synth = SoundSynth(sampleRate: sr)
+        let calmPreset = Presets.presets(for: .calm)[0]
+        let energizePreset = Presets.presets(for: .energize)[0]
+        let chapterIntensity: [Double] = [0.5, 0.8, 1.0, 1.1, 0.5]
+
+        func chapterAt(_ simT: Double) -> Int {
+            if simT < 20 { return 0 }
+            if simT < 55 { return 1 }
+            if simT < 100 { return 2 }
+            if simT < 145 { return 3 }
+            return 4
+        }
+
+        let (stats, left, right) = renderBlocks(synth: synth, total: total, sr: sr) { t in
+            let inRelax = t < half
+            let simT = (inRelax ? t : t - half) * speed
+            let progress = min(1, simT / SessionTimeline.closeEnd)
+            let ch = chapterAt(simT)
+            let visualEnergy: Double = inRelax ? 0.2 : 1.0
+
+            // Breath pattern per program/chapter, sped up by `speed`.
+            let rawSteps: [BreathPattern.Step] = inRelax
+                ? [.init(.inhale, 4), .init(.exhale, 6)]
+                : (ch <= 1 ? [.init(.inhale, 3), .init(.exhale, 3)]
+                   : ch == 2 ? [.init(.inhale, 1.5), .init(.exhale, 1.5)]
+                   : ch == 3 ? [.init(.inhale, 1.2), .init(.exhale, 1.2)]
+                   : [.init(.inhale, 4), .init(.exhale, 6)])
+            let pattern = BreathPattern(rawSteps.map { .init($0.step, $0.seconds / speed) })
+            let lt = t.truncatingRemainder(dividingBy: pattern.period)
+            let (step, stepProg, counter) = Self.stepAt(pattern: pattern, local: lt, cycle: Int(floor(t / pattern.period)))
+            let e = (1 - cos(.pi * min(max(stepProg, 0), 1))) / 2
+
+            var p = SoundParams()
+            switch step {
+            case .inhale, .topUp: p.breathPhase = e
+            case .holdIn:         p.breathPhase = 1
+            case .exhale:         p.breathPhase = 1 - e
+            case .holdOut:        p.breathPhase = 0
+            }
+            p.isInhaling = (step == .inhale || step == .topUp || step == .holdIn)
+            p.breathCycle = Int(floor(t / pattern.period))
+            p.breathDepth = 1
+            p.breathBPM = pattern.breathsPerMinute
+            p.bpm = 68
+            p.step = step
+            p.stepProgress = stepProg
+            p.stepCounter = counter
+            p.intent = inRelax ? .calm : .energize
+            p.chapter = ch
+            p.intensity = chapterIntensity[ch] * (0.4 + 0.6 * visualEnergy)
+            p.visualEnergy = visualEnergy
+            p.coherence = inRelax ? min(0.8, simT / 145 * 0.8) : 0.4
+            p.progress = progress
+            let preset = inRelax ? calmPreset : energizePreset
+            p.baseHzA = preset.baseHz; p.brightnessA = preset.brightness; p.airA = preset.air; p.bellsA = preset.bells
+            p.baseHzB = preset.baseHz; p.brightnessB = preset.brightness; p.airB = preset.air; p.bellsB = preset.bells
+            p.blend = 1
+            // Phase levels by simulated session time (arrive 0–20, breathe 20–160, land 160–180).
+            var level: Double
+            if simT < 20 { level = 0.30 * min(1, simT / 5) }
+            else if simT < 160 { level = 0.85 }
+            else { level = 0.85 * max(0, 1 - (simT - 160) / 20) }
+            // 0.5 s clean fade at the file edges.
+            if t < 0.5 { level *= t / 0.5 }
+            if t > 2 * half - 0.5 { level *= max(0, (2 * half - t) / 0.5) }
+            p.level = level
+            return p
+        }
+        try writeWav(left: left, right: right, sampleRate: sr, to: url)
+        return stats
+    }
+
     /// Which breath step is active at `local` seconds into the cycle, its progress and the
     /// global step counter (increments on every step change).
     private static func stepAt(pattern: BreathPattern, local: Double, cycle: Int) -> (BreathStep, Double, Int) {
