@@ -8,3 +8,4 @@ recordings/*.json
 !recordings/demo*.json
 video/node_modules/
 video/out/
+.build-*/
