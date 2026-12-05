@@ -53,6 +53,8 @@ final class AppModel {
             state.summary = AppModel.makeSummary(state, beatLog: beatLog)
         }
         controller.boot()
+        // Launch with `--test-panel` to open the test panel immediately.
+        if CommandLine.arguments.contains("--test-panel") { state.debugVisible = true }
     }
 
     func start() {

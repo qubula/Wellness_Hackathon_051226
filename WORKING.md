@@ -10,7 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **Light or dark**: your inspo is light (cream and pastel backgrounds, grainy gradients, a flat sphere that is dark in the centre and light at the edge, a stippled dot cloud). The brief said dark and quiet. Switch the whole app to light backgrounds in the intent's colours, with grain, and the sphere drawn as a soft gradient or dot cloud? (I'd go light: it's more distinctive, and grain hides banding.)
+  - **→** 
 
 ## AI suggestions
 
