@@ -9,17 +9,20 @@ Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `W
 
 ## Working files
 4. All planning, status, architecture and coordination go into the markdown files, not chat.
-5. `WORKING.md` stays short, plain and in the same style (no emojis, no explanatory blurbs under headings). Order: Project, My ideas (inbox), Decisions needed, AI proposals, My notes, then `---`, then AI status (Focus, Next (agreed), Schedule, Links). Never put status above Kuba's sections. Move finished work to `DONE.md` (one line each, with time).
-6. Items under **AI proposals** are NOT agreed work until Kuba approves them (ticks the box or says so in chat). Then move them to **Next (agreed)**.
-7. Kuba mainly edits **My notes** and approves proposals. Agents edit everything else directly. Never delete Kuba's notes. Move them if needed.
-8. Put only blocking questions under **Decisions needed**. Format each as `- [ ] **Topic**: question`, followed by an indented answer line `  - **→** ` where Kuba writes the answer. When an answer is filled in, act on it and move the item to **Next (agreed)** or `NOTES.md`. AI proposals that need more than a tick get the same `**→**` line.
-8b. **My ideas (inbox)** is Kuba's raw dump, and Kuba's ideas are **approved by default**. Every time you read `WORKING.md`, move each inbox item to **Next (agreed)** as a clean one-liner (keep Kuba's intent and details) and start building it. Only if it has a real conflict, risk or open choice, ask under **Decisions needed** instead. **AI proposals** are only for the AI's own suggestions.
-9. When spawning or instructing another agent, give it these rules and point it at the relevant files.
+5. `WORKING.md` is plain and short, in simple words (no emojis, no blurbs under headings). Kuba's part on top: **Ideas**, **Questions for Kuba**, **AI suggestions**, **Notes**. Then `---` and the work pipeline: **Building now**, **To build**, **Built**, **Schedule**, **Links**.
+6. **The flow:** Ideas → (Questions for Kuba, only if unclear) → To build → Building now → Built. Every piece of work is in exactly one of those lists, so nothing gets lost.
+   - **Ideas**: Kuba's raw dump, approved by default. On every read, rewrite each idea as a clear one-liner in **To build** (or straight into **Building now** if you start it) and clear it from Ideas. Keep Kuba's intent and details.
+   - **Questions for Kuba**: only when an idea is loose or has a real conflict or choice. Format `- [ ] **Topic**: question` + indented `  - **→** ` for the answer. Once answered, act and move it on.
+   - **AI suggestions**: the AI's own ideas. Not approved until Kuba ticks or says yes. Then they move to To build.
+   - **Building now**: who is on it. **To build**: approved, not started (the backlog). **Built**: one line per finished feature. The full timed history goes in `DONE.md`.
+   - Decisions that aren't tasks (e.g. "breathing stays 4/6 for all intents") go to `NOTES.md` under Decisions.
+7. Kuba mainly edits Ideas, answers Questions, ticks AI suggestions and writes Notes. Agents edit everything else. Never delete Kuba's notes. Move them if needed.
+8. When spawning or instructing another agent, give it these rules and point it at the relevant files.
 
 ## Code
-10. If something is ambiguous, pick the simplest option that keeps the live demo working, and leave a `// DECISION:` comment explaining it.
-11. Only edit files in modules you own (see `TASKS.md`). Shared contracts live in `SettleCore`. You may add fields, but don't rename or remove them without telling Claude Code.
-12. Layout: thin Xcode app in `App/` + local Swift package `Packages/SettleKit` (one target per module). Build and test a module with `swift build` / `swift test` in `Packages/SettleKit`.
-13. **Claude Code directs, Mistral builds** (Kuba, 12:00). Claude Code writes specs, launches Mistral agents in parallel (`mistral/mistral-large-4#high`), reviews, merges, wires modules into `AppModel`, and sets the look and sound. Claude Code only writes code itself for integration glue and fixes under ~10 lines. Everything else goes to a Mistral agent. Speed comes from parallel agents with clear, non-overlapping file ownership.
-14. **Product first.** No video, storyboard, pitch or repo polish until Kuba says the product direction and build are settled. Then they're made from the real design and ideas.
-15. Hard non-goals: see `BRIEF.md` §4 (no network or LLM in the live loop, no medical claims, no flicker).
+9. If something is ambiguous, pick the simplest option that keeps the live demo working, and leave a `// DECISION:` comment explaining it.
+10. Only edit files in modules you own (see `TASKS.md`). Shared contracts live in `SettleCore`. You may add fields, but don't rename or remove them without telling Claude Code.
+11. Layout: thin Xcode app in `App/` + local Swift package `Packages/SettleKit` (one target per module). Build and test a module with `swift build` / `swift test` in `Packages/SettleKit`.
+12. **Claude Code directs, Mistral builds** (Kuba, 12:00). Claude Code writes specs, launches Mistral agents in parallel (`mistral/mistral-large-4#high`), reviews, merges, wires modules into `AppModel`, and sets the look and sound. Claude Code only writes code itself for integration glue and fixes under ~10 lines. Everything else goes to a Mistral agent. Speed comes from parallel agents with clear, non-overlapping file ownership.
+13. **Product first.** No video, storyboard, pitch or repo polish until Kuba says the product direction and build are settled. Then they're made from the real design and ideas.
+14. Hard non-goals: see `BRIEF.md` §4 (no network or LLM in the live loop, no medical claims, no flicker).

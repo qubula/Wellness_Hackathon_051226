@@ -1,5 +1,15 @@
 # Notes
 
+## Decisions
+- All review proposals (P1–P6, S1–S7, C1–C10) approved. Details in ARCHITECTURE.md.
+- Tactic: Claude Code directs, Mistral builds (AGENTS.md rule 12).
+- Product first: no video, pitch or repo polish until the build is settled (AGENTS.md rule 13).
+- Reference heart rate = tap-along in the test panel (Space on each felt beat).
+- Demo laptop = Kuba's M1 (macOS 27.2).
+- Type box uses Apple's on-device model + keyword fallback. Never a cloud API.
+- Breathing stays 4 s in / 6 s out for every intent. Intents change colour, sound and form.
+- Tagline: still open (drafts below). Picked when we do the video.
+
 ## Environment (checked 5 Dec 2026, 11:03 GMT)
 - MacBook M1, macOS 27.2.1, Xcode 27.2, Swift 6.4.2. XcodeGen/Tuist not installed.
 - Repo: worktree branch `Qubula/bristleworm` (Orca default name). Remote `origin` = github.com/qubula/Wellness_Hackathon_051226. `main` and `Qubula/bristleworm` pushed. The local branch tracks `origin/main`.

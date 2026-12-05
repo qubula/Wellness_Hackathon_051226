@@ -1,6 +1,6 @@
 # Tasks & ownership
 
-Status: `todo` · `doing` · `done` · `blocked`. One owner per module. Only edit what you own.
+Who owns which code. Only edit what you own. Work status lives in WORKING.md (Building now / To build / Built).
 Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents run on `mistral/mistral-large-4#high`.
 
 | Module / area | Path | Owner | Status | Milestone |
