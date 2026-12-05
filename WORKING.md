@@ -10,16 +10,6 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- [ ] **End slogan**: pick one (or mix), and I'll re-render in ~2 min:
-  1. Insert a `<br />` into your day.
-  2. Claude's on it. You're off it.
-  3. Push code. Pull a breath.
-  4. Let it compile. You decompress.
-  5. Commit to a break.
-  6. Your agent is thinking. You don't have to.
-  7. Ctrl + Breathe.
-  8. While it builds, you unwind.
-  - **→** 
 - [ ] **Merge into main?** `main` on GitHub has new commits from elsewhere (likely the README work), so my push to `main` was rejected. My work is pushed to `Qubula/bristleworm`. Should I merge `origin/main` into my branch and push both (no force)?
   - **→** 
 - [ ] **Hold glitch: fixed?** Two causes found and fixed: the sound jumped in level at the start and end of every hold (audible click), and the trackpad ticks used a guessed hold length (mistimed ticks). Visual steps are proven stable by a new test. If it still glitches: is it sound, the fingers (haptics), or the picture?
@@ -54,6 +44,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Ad fix: removed the half-window zooms (the window was cropped at ~110 %). The camera now only shows the whole Settle window, except the deliberate deep zoom on the BPM. The close line is now "Insert a <br /> into your day." Re-rendered `albacore/video/out/BreakAd.mp4`.
 - **Renamed to Break, new `<br />` icon** (Kuba 16:55): the icon is drawn as vector in the video (`albacore/video/src/ad/BreakIcon.tsx`): a grainy periwinkle-violet-peach gradient squircle, edge to edge with transparent corners (no white box), and `<br />` in white mono. Used in the notification, the Dock and the close card. The app's top-left label now says BREAK, and the app footage is re-rendered. Final video: `albacore/video/out/BreakAd.mp4` (~45 s, with clicks, typing and session audio).
 - **Ad v5 (Stickies only, `albacore/video/out/SettleAdStickies.mp4`, ~45 s):** a single Stickies note types "just sent claude a new task", holds for 2.3 s, then ⌘A highlights it, it's deleted, and it types "am I really going to sit here and wait until it's done?" and holds for 3.8 s. Only then does it close. Reading time is computed from word count (≥ 4 words/s plus a beat) and checked on stills. Then the notification: "Perfect timing. While Claude works, take two minutes for you." → click → Settle. Key sounds follow the same typing rhythm, with clicks for ⌘A and delete.
 - **Ad v4, two versions** in `albacore/video/out/`: `SettleAdSpotlight.mp4` and `SettleAdStickies.mp4` (~37 s each). Show, don't say: the thoughts are typed into macOS itself, either ⌘Space Spotlight or a Stickies note that opens, gets typed into and closes. Line 1: "when we work this fast we forget to take breaks". Line 2: "claude needs two minutes. time to breathe". Then the notification just appears ("Claude is busy for a bit. Take two minutes for you.") → click → Settle opens over a blurred desktop → a deep zoom onto the live BPM (hi-res frames) → the form breathing → fast cuts through goals → the new world arrives → your story → close. Sound: soft trackpad clicks, MacBook key taps on every second character with varied pitch and volume, and the session's own pad fading in when Settle opens.
