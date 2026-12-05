@@ -40,3 +40,4 @@
 - 15:20 Single morphing form, no press-to-breathe (Kuba feedback). Tests 633 green, snapshots checked.
 - 15:38 Story recap + live signal indicators + docs/signals.md (Claude Code).
 - 15:45 Swiss typography redesign (Claude Code), snapshot-checked.
+- 15:55 Judder root cause fixed (render-time breath smoothing), fingers-lifted pause (Claude Code). 636 tests green.

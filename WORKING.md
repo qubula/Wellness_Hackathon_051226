@@ -10,8 +10,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- [ ] **Is the jump at the in → out switch still there?** The breath guide itself is proven smooth (new test, every program). If you still see it: is it the big shape, the whole background, or the text? And does it happen exactly when the haptic tick fires? One word is enough.
-  - **→** 
+- (none)
 
 ## AI suggestions
 
@@ -42,6 +41,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Smoothness root cause: the breath value was updated by a 60 Hz timer not synced to the display (~100 fps), so the form and background zoom moved in uneven steps. Now it's smoothed at render time. The breath-scaled text is removed. Measured ~100 fps, CPU ~26 %.
+- Lifting your fingers now visibly matters: the journey pauses (progress stops) and the big line says "Fingers back on the trackpad" until you return.
 - Swiss redesign: one typeface (Helvetica Neue), two extremes (112–160 pt display vs 11 pt tracked labels, one 15 pt body), everything flush-left on one 40 pt margin. No serif, no dots, no decoration. The new world's name appears huge when you unlock it. Story cards use the same system.
 - Recap is now a Wrapped-style story: cards that auto-advance (click or → to skip). Where you got to (worlds unlocked by your body), your heart (−7 bpm + its curve), time in sync, personal best, eyes, then "Step away".
 - Live HEART · BREATH · EYES indicators under the world bars: each lights up when it pushes you forward, and HEART shows +/− bpm vs your start. What each signal does: [docs/signals.md](docs/signals.md).
