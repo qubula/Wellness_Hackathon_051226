@@ -192,7 +192,7 @@ private struct TopBar: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("SETTLE").font(Type.label).tracking(2.2).opacity(0.8)
+            Text("BREAK").font(Type.label).tracking(2.2).opacity(0.8)
             Spacer()
             PulseReadout(state: state)
         }
