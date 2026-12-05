@@ -97,3 +97,13 @@ The director makes discrete decisions (breath, pace), and every signal also has 
 | Eyes | Focus/Energise and drowsy: the field lifts brighter. Relax and eyes closing: the field dims gently (it's fine to close your eyes). |
 | Restlessness / drowsiness | Calm programs slow their visual tempo when you're restless. Alert programs speed up when you're drowsy. |
 | Coherence | Edge goes from sprayed to smooth and luminous, a heartbeat ring appears, the reward line shows once. |
+
+## 8. The journey layer (Kuba, 14:35: "super boring and static, should feel almost psychedelic, the whole screen pulsing visibly")
+
+The whole screen is now the experience, not just the centre:
+- **Breath you can follow anywhere:** the whole field zooms toward you on the in-breath and recedes on the out-breath, and ripple bands travel outward on the in-breath and inward on the out-breath, across the full screen. The lightness swing is stronger.
+- **Flowing colour:** a domain-warped (liquid) colour field cycles through the goal's palette in OKLab, faster for Energise and Joy, slow for Relax and Ground.
+- **The journey, by arc:** Arrive is already moving (fog plus ripples, no dead first 20 s). Rhythm → Deepen → Peak: warp and colour cycling grow, and a slowly rotating **kaleidoscope** opens (3 → 8 segments, per goal). Focus becomes a **tunnel** of rounded squares zooming in. Land: everything dissolves back to one calm form.
+- Heartbeat at the edges is stronger as the journey deepens.
+- Safety: no flashes. Motion and colour change are continuous, luminance changes stay slow (breath and heartbeat ≤ 2 Hz).
+- CPU ~20 % on M1.

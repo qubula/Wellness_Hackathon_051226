@@ -34,3 +34,4 @@
 - 14:17 Camera fixed (Mistral): qAgree=0 root cause, FFT fallback, halving fix. Live 90 bpm after ~20 s. Test panel live waveform (Claude Code). Break nudge (Claude Code).
 - 14:25 Biofeedback everywhere (§7), typewriter hint, click fix (Claude Code). Heart rate confirmed by Kuba.
 - 14:30 Onboarding steps 1→2 (Claude Code), snapshot-checked.
+- 14:40 Journey layer (Claude Code). Trackpad click: no system changes; design workaround.
