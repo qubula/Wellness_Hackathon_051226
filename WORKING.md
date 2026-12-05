@@ -25,6 +25,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
+- Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
 - Intent picker: chips (Relax, Focus, Energise, Balance) + type box, on-device model with keyword fallback. Mistral.
 - Colour states as presets: 4 variations per intent from `inspo/color-states.json`. Mistral (with the intent picker).
 - Shapes and composition: sphere, egg, rounded square, triangle, line. One, a few or many. Slow morphs, all breathing together. Mistral.
