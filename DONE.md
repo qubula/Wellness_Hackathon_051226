@@ -33,3 +33,4 @@
 - 13:55 Audit: fixed crash 5 s into every session (CalmScore range). Live 180 s session OK end to end. Open: camera quality 0 live, alignment bias, summary CPU. See docs/audit.md.
 - 14:17 Camera fixed (Mistral): qAgree=0 root cause, FFT fallback, halving fix. Live 90 bpm after ~20 s. Test panel live waveform (Claude Code). Break nudge (Claude Code).
 - 14:25 Biofeedback everywhere (§7), typewriter hint, click fix (Claude Code). Heart rate confirmed by Kuba.
+- 14:30 Onboarding steps 1→2 (Claude Code), snapshot-checked.

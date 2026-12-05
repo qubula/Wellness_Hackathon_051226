@@ -39,6 +39,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Onboarding in two clear steps: (1) type what you need + Return, or pick a pill, and fingers are ignored until then; (2) "Now rest two fingers on the trackpad" with a small animated trackpad hint. The idle screen shows one calm resting form.
 - Every body signal now visibly shapes the session (docs/experience.md §7): colours travel to a goal palette, the whole screen breathes and carries a faint heartbeat, grip squeezes the form, eyes/drowsiness lift or dim the field, restlessness changes the tempo. Plus the director's breath/pace decisions.
 - Start screen: example phrases type themselves out ("energise me", "a quick brain refresh", "help me unwind"…) so it's clear you can type. Clicking no longer starts a session.
 - Camera halving fixed: live reads ~90 bpm, matching the offline spectral truth (88).
