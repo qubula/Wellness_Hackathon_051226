@@ -55,5 +55,5 @@ public struct WorldState: Sendable, Equatable {
     /// Dwell limits per world: never unlock before `minDwell` (so each world is seen), always
     /// advance after `maxDwell` (so it never stalls).
     public static let minDwell: TimeInterval = 22
-    public static let maxDwell: TimeInterval = 48
+    public static let maxDwell: TimeInterval = 36
 }

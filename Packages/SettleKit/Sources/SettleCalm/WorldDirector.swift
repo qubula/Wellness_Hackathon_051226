@@ -113,10 +113,10 @@ public final class WorldDirector: SessionModule {
                 // No finger breath: people who don't press still progress, just slower.
                 return Self.clamp01((0.4 + 0.6 * Self.clamp01(1 - state.body.restlessness)) * 0.6)
             } else {
-                return 0
+                return 0.35   // Claude Code (audit): no signals yet → slow, visible progress, never stuck at 0
             }
         }
-        guard !terms.isEmpty else { return 0 }
+        guard !terms.isEmpty else { return 0.35 }
         let s = terms.reduce(0) { $0 + $1.v * $1.w } / terms.reduce(0) { $0 + $1.w }
         return Self.clamp01(s.isNaN ? 0 : s)
     }
