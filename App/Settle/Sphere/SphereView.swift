@@ -7,20 +7,21 @@ struct SphereView: View {
     let state: SessionState
     @State private var clock = VisualClock()
     @State private var huePhase = VisualClock()
+    @State private var bioSmoother = BioSmoother()
+    @State private var morphMemo = MorphMemo()
 
     var body: some View {
         GeometryReader { geo in
             TimelineView(.animation(minimumInterval: nil, paused: state.phase == .summary)) { timeline in
                 // Visual time runs faster for energetic programs (integrated, so speed changes never jump).
-                let t = clock.advance(to: timeline.date, speed: (0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4)) * Biofeedback(state: state).tempo)
-                let bio = Biofeedback(state: state)
+                let t = clock.advance(to: timeline.date, speed: (0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4)) * bioSmoother.last.tempo)
+                let bio = bioSmoother.smooth(Biofeedback(state: state), at: timeline.date)
                 let journey = Journey.params(state)
                 // Your finger-breath drives the picture instantly when you're using it (pivot C).
-                let input = state.breathInput
-                let breathVis = input.active ? 0.75 * state.breath.phase + 0.25 * input.level : state.breath.phase
+                let breathVis = state.breath.phase   // the guide only: smooth by construction (no finger jitter)
                 let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
-                let forms = Self.formUniforms(state: state, date: timeline.date)
+                let forms = formUniforms(state: state, date: timeline.date)
                 let lightness = ThemeAnimator.shared.lightness(at: timeline.date)
                 Rectangle()
                     .fill(.black)
@@ -97,7 +98,7 @@ struct SphereView: View {
     /// Form A/B + morphs + composition for the shader, from the goal's evolution story
     /// (docs/experience.md §6), plus the intent-change morph at idle and the test-panel override.
     @MainActor
-    static func formUniforms(state: SessionState, date: Date) -> Evolution.Frame {
+    func formUniforms(state: SessionState, date: Date) -> Evolution.Frame {
         let anim = ThemeAnimator.shared
         // Idle shows the goal's calm resting form (its end state); a session morphs from it into the
         // story's opening over the first 5 s, so nothing jumps.
@@ -116,9 +117,9 @@ struct SphereView: View {
             if state.phase == .calibrating {
                 idx = 0; m = 0
             } else if state.phase == .closing || w.finished {
-                idx = 3; m = smoothstep(0, 10, state.experience.chapterElapsed)
+                idx = 3; m = Self.smoothstep(0, 10, state.experience.chapterElapsed)
             } else {
-                m = max(smoothstep(0.15, 0.95, w.timeInWorld / 30), smoothstep(0.3, 1.0, w.progress))
+                m = morphMemo.monotonic(world: w.index, max(Self.smoothstep(0.15, 0.95, w.timeInWorld / 30), Self.smoothstep(0.3, 1.0, w.progress)))
             }
             f = Evolution.Frame(shapeA: seq[idx], shapeB: seq[idx + 1], shapeMorph: Float(m),
                                 countA: 1, countB: 1, countMorph: 0, rotation: 0)
@@ -143,7 +144,6 @@ struct SphereView: View {
 
     /// Every body signal shapes the picture continuously (docs/experience.md §7), on top of the
     /// director's discrete decisions.
-    @MainActor
     struct Biofeedback {
         /// How far the colours have travelled toward the goal palette (progress, sped up when the body is aligned).
         var goalMix: Double
@@ -156,7 +156,11 @@ struct SphereView: View {
         /// Whole-screen heartbeat, faint (0…1). Only with a confident pulse.
         var screenPulse: Double
 
-        init(state: SessionState) {
+        init(goalMix: Double, tempo: Double, squeeze: Double, bgLift: Double, screenPulse: Double) {
+            self.goalMix = goalMix; self.tempo = tempo; self.squeeze = squeeze; self.bgLift = bgLift; self.screenPulse = screenPulse
+        }
+
+        @MainActor init(state: SessionState) {
             let inSession = state.phase == .calibrating || state.phase == .breathing || state.phase == .closing
             let p = inSession ? min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1) : 0
             let align = max(state.body.goalAlignment, 0)
@@ -170,6 +174,33 @@ struct SphereView: View {
             let eyesClosed = 1 - min(max(state.eyes.opennessNorm ?? 1, 0), 1)
             bgLift = !inSession ? 0 : (alertGoal ? 0.12 * drowsy : -0.10 * eyesClosed * min(state.eyes.quality * 2, 1))
             screenPulse = inSession ? min(1, state.pulse.quality * 2.5) : 0
+        }
+    }
+
+    /// One-pole smoothing of every biofeedback value, so blinks, pressure noise or a jumpy pulse
+    /// can never make the screen flicker (time constants 1–4 s).
+    final class BioSmoother {
+        var last = Biofeedback(goalMix: 0, tempo: 1, squeeze: 0, bgLift: 0, screenPulse: 0)
+        private var lastDate: Date?
+        func smooth(_ b: Biofeedback, at date: Date) -> Biofeedback {
+            let dt = lastDate.map { min(max(date.timeIntervalSince($0), 0), 0.1) } ?? 0.1
+            lastDate = date
+            func f(_ cur: Double, _ target: Double, _ tau: Double) -> Double { cur + (target - cur) * min(1, dt / tau) }
+            last = Biofeedback(goalMix: f(last.goalMix, b.goalMix, 2), tempo: f(last.tempo, b.tempo, 3),
+                               squeeze: f(last.squeeze, b.squeeze, 1.2), bgLift: f(last.bgLift, b.bgLift, 4),
+                               screenPulse: f(last.screenPulse, b.screenPulse, 2))
+            return last
+        }
+    }
+
+    /// Shape morph only moves forward within a world (no back-and-forth "tweaking").
+    final class MorphMemo {
+        private var world = -1
+        private var value = 0.0
+        func monotonic(world w: Int, _ v: Double) -> Double {
+            if w != world { world = w; value = 0 }
+            value = max(value, v)
+            return value
         }
     }
 
@@ -188,7 +219,10 @@ struct SphereView: View {
     static func heartbeat(state: SessionState, t: Double) -> Double {
         guard let bpm = state.pulse.smoothedBPM, bpm > 30, state.phase != .idle, state.phase != .summary else { return 0 }
         let beatPhase = (t * bpm / 60).truncatingRemainder(dividingBy: 1)
-        return exp(-beatPhase * 7) * min(1, state.pulse.quality * 1.5)
+        // Smooth, rounded pulse (no sharp onset): a raised-cosine bump in the first 40 % of the beat.
+        let x = min(beatPhase / 0.4, 1)
+        let bump = x < 1 ? 0.5 - 0.5 * cos(2 * .pi * x) : 0
+        return bump * min(1, state.pulse.quality * 1.5)
     }
 
     static func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {

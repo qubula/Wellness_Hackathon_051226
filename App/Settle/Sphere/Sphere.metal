@@ -210,7 +210,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      float aurora, float stars, float rays, float formVis) {
     float minDim = min(size.x, size.y);
     float2 p0 = (pos - size * 0.5) / minDim;
-    p0 *= 1.0 - 0.012 * beat * screenPulse;                         // heartbeat thump: whole screen
+    p0 *= 1.0 - 0.005 * beat * screenPulse;                         // heartbeat thump: whole screen
     float2 p = p0 - float2(0.0, yOffset);
 
     // ---- background: OKLab blob field, slow drift (periods 40–90 s) ----
