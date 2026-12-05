@@ -1,0 +1,21 @@
+# Notes
+
+## Environment (checked 5 Dec 2026, 11:03 GMT)
+- MacBook M1, macOS 27.2.1, Xcode 27.2, Swift 6.4.2. XcodeGen/Tuist not installed.
+- Repo: worktree branch `Qubula/bristleworm` (Orca default name). No git remote configured yet.
+
+## Evidence pointers (for README / video)
+- HRV biofeedback for stress/anxiety: Goessl, Curtiss & Hofmann 2017 meta-analysis (Psychological Medicine), large effect on self-reported stress/anxiety.
+- POS rPPG: Wang, den Brinker, Stuijk & de Haan 2017, "Algorithmic Principles of Remote PPG" (IEEE TBME).
+- Personal resonance rate vs fixed 6/min: evidence is mixed. Don't claim it unless we ship it.
+
+## Tagline drafts (C5, Kuba picks)
+1. "A 5-minute reset on the laptop you already own. Rest your fingers, breathe with the light, and watch your body settle. No wearable, nothing leaves your Mac."
+2. "Your Mac's camera reads your pulse. The sphere breathes with you. In five minutes, you can see yourself calm down."
+3. "Fingers on the trackpad. Your camera finds your pulse, the sphere sets your breath, and the sound tunes itself to what calms you."
+
+## Demo-day checklist (draft)
+- Turn off macOS video effects (Center Stage, Portrait, Studio Light) and Low Power Mode.
+- Even front lighting on the face. Avoid a bright window behind the user.
+- Grant camera permission before the demo. Run once cold to check launch takes under 30 s.
+- Keep a replay recording ready (⌥⌘R).

@@ -1,0 +1,23 @@
+# Agent rules (all agents: Claude Code, Mistral/OpenCode, subagents)
+
+Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `WORKING.md`. Design: `ARCHITECTURE.md`. Ownership: `TASKS.md`.
+
+## Communication (Kuba's standing rule)
+1. **Chat is minimal.** Usually one line: "Updated WORKING.md" or a one-line question. Max 3 lines unless Kuba asks for more.
+2. **Never repeat in chat what is already written in the markdown files.** Point to the file and section instead. Kuba reads the files and asks in chat if they want more detail.
+3. Use chat for questions to Kuba and to answer Kuba's questions, not for status reports.
+
+## Working files
+4. All planning, status, architecture and coordination go into the markdown files, not chat.
+5. `WORKING.md` stays short. **Focus**, **Decisions needed** and **Next (agreed)** at the top. Move finished work to `DONE.md` (one line each, with time).
+6. Items under **AI proposals** are NOT agreed work until Kuba approves them (ticks the box or says so in chat). Then move them to **Next (agreed)**.
+7. Kuba mainly edits **My notes** and approves proposals. Agents edit everything else directly. Never delete Kuba's notes. Move them if needed.
+8. Put only blocking questions under **Decisions needed**.
+9. When spawning or instructing another agent, give it these rules and point it at the relevant files.
+
+## Code
+10. If something is ambiguous, pick the simplest option that keeps the live demo working, and leave a `// DECISION:` comment explaining it.
+11. Only edit files in modules you own (see `TASKS.md`). Shared contracts live in `SettleCore`. You may add fields, but don't rename or remove them without telling Claude Code.
+12. Layout: thin Xcode app in `App/` + local Swift package `Packages/SettleKit` (one target per module). Build and test a module with `swift build` / `swift test` in `Packages/SettleKit`.
+13. Claude Code owns everything the user sees and hears (sphere, UI, motion, sound tuning, final integration).
+14. Hard non-goals: see `BRIEF.md` §4 (no network or LLM in the live loop, no medical claims, no flicker).
