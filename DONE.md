@@ -4,3 +4,5 @@
 - Kuba approved all proposals. Built them into ARCHITECTURE.md. Added AGENTS.md (agent rules incl. minimal-chat rule), CLAUDE.md (→ AGENTS.md) and TASKS.md.
 - 11:15 Answers in: deadline 16:30, demo on Kuba's M1, push approved. Added origin and pushed `main` + `Qubula/bristleworm`. Wrote the schedule.
 - 11:20 Reference heart rate decided: tap-along in the debug overlay.
+- 11:25 SettleKit package: contracts, SessionState, swappable clock, presets, SessionController, BreathPacer (tested), module stubs + test targets. Launched 4 Mistral agents.
+- 11:31 App shell (Xcode, file-synced groups, sandbox off, camera usage string), sphere shader v0, session screens, summary v0, debug overlay v0 with tap-along. Swift compiles. Vendored OpenMultitouchSupport + deps under `Packages/Vendor` so builds never ask for GitHub credentials.

@@ -5,7 +5,8 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 ## Focus
 
 - **Deadline 16:30 today.** Feature freeze 14:30. Schedule below.
-- Now: M1 skeleton + `SettleCore` contracts, so Mistral can start CameraPulse.
+- Now: M1. Package, contracts, app shell and sphere v0 are done. Waiting on the Metal Toolchain download (needed to compile the sphere shader) before the first run.
+- 4 Mistral agents running (Large 4, high): sound, camera pulse, trackpad, fusion/calm/tuner. See [Tasks](TASKS.md).
 - Kuba gathers UI inspiration. Final sphere and UI look waits for it.
 
 ## Decisions needed

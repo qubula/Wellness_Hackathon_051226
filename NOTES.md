@@ -4,6 +4,10 @@
 - MacBook M1, macOS 27.2.1, Xcode 27.2, Swift 6.4.2. XcodeGen/Tuist not installed.
 - Repo: worktree branch `Qubula/bristleworm` (Orca default name). Remote `origin` = github.com/qubula/Wellness_Hackathon_051226. `main` and `Qubula/bristleworm` pushed. The local branch tracks `origin/main`.
 - Hackathon: deadline 16:30, 5 Dec. Demo on Kuba's M1.
+- No remote package dependencies (the keychain prompt was denied). Third-party code is vendored in `Packages/Vendor` (OpenMultitouchSupport 4.0.0 + XCFramework, swift-async-algorithms 1.1.4, swift-collections 1.5.0, all with local path deps).
+- Xcode 27 needs the separate **Metal Toolchain** component (`xcodebuild -downloadComponent MetalToolchain`) to compile `.metal` files.
+- Run the app: open `App/Settle.xcodeproj` → Run. Or CLI: `xcodebuild -project App/Settle.xcodeproj -scheme Settle -derivedDataPath .build-app build`.
+- Keys: Return = start, ⌘→ = skip 30 s, Esc = back to start, ⌥⌘D = debug, Space (in debug) = tap a beat, ⌥⌘R = replay.
 
 ## Evidence pointers (for README / video)
 - HRV biofeedback for stress/anxiety: Goessl, Curtiss & Hofmann 2017 meta-analysis (Psychological Medicine), large effect on self-reported stress/anxiety.
