@@ -300,8 +300,8 @@ public final class SessionController {
             let breathsInWorld = info.cycle - pacer.cycleIndex(at: world0Start, adapt: adapt)
             if breathsInWorld < 3 {
                 switch info.step {
-                case .inhale: return "Press gently as you breathe in"
-                case .exhale: return "Ease off as you breathe out"
+                case .inhale: return "Breathe in as it grows"
+                case .exhale: return "Breathe out as it softens"
                 case .topUp:  return "In again"
                 case .holdIn: return "Hold"
                 case .holdOut: return "Rest"

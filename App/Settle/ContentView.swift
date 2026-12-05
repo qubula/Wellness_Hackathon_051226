@@ -394,7 +394,7 @@ private struct FingersHint: View {
                 }
             }
             .frame(width: 46, height: 30)
-            Text("Rest two fingers lightly. Press gently as you breathe in")
+            Text("Now rest two fingers lightly on the trackpad")
                 .font(.system(size: 16, weight: .medium))
                 .opacity(0.85)
         }

@@ -17,7 +17,7 @@ struct SphereView: View {
                 let journey = Journey.params(state)
                 // Your finger-breath drives the picture instantly when you're using it (pivot C).
                 let input = state.breathInput
-                let breathVis = input.active ? 0.35 * state.breath.phase + 0.65 * input.level : state.breath.phase
+                let breathVis = input.active ? 0.75 * state.breath.phase + 0.25 * input.level : state.breath.phase
                 let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
                 let forms = Self.formUniforms(state: state, date: timeline.date)
@@ -30,8 +30,8 @@ struct SphereView: View {
                         .float(Float(breathVis)),
                         .color(look.core),
                         .color(look.rim),
-                        .float(Float(look.grain)),
-                        .float(Float(look.ripple)),
+                        .float(Float(state.phase == .idle ? look.grain : 0)),
+                        .float(Float(state.phase == .idle ? look.ripple : 0)),
                         .float(Float(look.mist)),
                         .float(Float(min(max(Self.intensity(state) + state.adapt.brightnessOffset, 0.2), 1.2))),
                         .float(Float(Self.heartbeat(state: state, t: timeline.date.timeIntervalSinceReferenceDate))),
@@ -78,8 +78,7 @@ struct SphereView: View {
     static func formVisibility(_ state: SessionState) -> Double {
         switch state.phase {
         case .idle, .summary: return 1
-        case .calibrating: return 1 - smoothstep(2, 9, state.elapsed)
-        case .breathing, .closing: return 0
+        case .calibrating, .breathing, .closing: return 1   // one large morphing form (Kuba 15:15)
         }
     }
 
@@ -102,20 +101,32 @@ struct SphereView: View {
         let anim = ThemeAnimator.shared
         // Idle shows the goal's calm resting form (its end state); a session morphs from it into the
         // story's opening over the first 5 s, so nothing jumps.
-        let rest = Evolution.frame(state.intent, p: 1, breath: state.breath.phase)
+        let rest = Evolution.Frame(shapeA: 0, shapeB: 0, shapeMorph: 0, countA: 1, countB: 1, countMorph: 0, rotation: 0)
         var f: Evolution.Frame
         if state.phase == .idle || state.phase == .summary {
             f = rest
         } else {
-            let p = state.phase == .closing ? 1 : min(max(state.experience.progress, 0), 1)
-            let live = Evolution.frame(state.intent, p: p, breath: state.breath.phase)
-            let x = min(max(state.elapsed / 5, 0), 1)
-            f = x < 1 ? Evolution.blend(rest, live, Float(x * x * (3 - 2 * x))) : live
+            // One large form morphing through the journey: circle → squircle → rounded triangle →
+            // line, and back to a circle as you land (Kuba 15:15). Shape ids: 0 circle, 2 squircle,
+            // 3 rounded triangle, 4 line.
+            let seq: [Float] = [0, 2, 3, 4, 0]
+            let w = state.world
+            var idx = min(max(w.index, 0), 3)
+            var m: Double
+            if state.phase == .calibrating {
+                idx = 0; m = 0
+            } else if state.phase == .closing || w.finished {
+                idx = 3; m = smoothstep(0, 10, state.experience.chapterElapsed)
+            } else {
+                m = max(smoothstep(0.15, 0.95, w.timeInWorld / 30), smoothstep(0.3, 1.0, w.progress))
+            }
+            f = Evolution.Frame(shapeA: seq[idx], shapeB: seq[idx + 1], shapeMorph: Float(m),
+                                countA: 1, countB: 1, countMorph: 0, rotation: 0)
         }
         // Intent change at idle: morph from the previous intent's opening frame.
         let themeP = anim.progress(at: date)
         if anim.fromIntent != anim.toIntent && themeP < 1 {
-            let from = Evolution.frame(anim.fromIntent, p: 1, breath: state.breath.phase)
+            let from = rest
             f = Evolution.blend(from, f, Float(themeP))
         }
         let pv = SphereFormPreview.shared

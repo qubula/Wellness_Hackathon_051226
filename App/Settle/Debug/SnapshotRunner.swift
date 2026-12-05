@@ -59,11 +59,11 @@ enum SnapshotRunner {
         },
         Case(name: "10b-relax-aurora", intent: .calm) { s in
             s.phase = .breathing; s.elapsed = 45; s.breath = BreathState(phase: 0.5)
-            s.world.index = 1; s.world.progress = 0.5; s.experience.progress = 0.5
+            s.world.index = 1; s.world.progress = 0.5; s.world.timeInWorld = 15; s.experience.progress = 0.5
         },
         Case(name: "10e-focus-tunnel", intent: .focus) { s in
             s.phase = .breathing; s.elapsed = 50; s.breath = BreathState(phase: 0.5)
-            s.world.index = 1; s.world.progress = 0.5; s.experience.progress = 0.5
+            s.world.index = 1; s.world.progress = 0.5; s.world.timeInWorld = 15; s.experience.progress = 0.5
         },
         Case(name: "10f-energize-sun", intent: .energize) { s in
             s.phase = .breathing; s.elapsed = 90; s.breath = BreathState(phase: 0.8)

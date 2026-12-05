@@ -33,8 +33,8 @@ struct Theme: Equatable {
             return Theme(isLight: false, base: hex(0x070A1C), blobA: hex(0x182066), blobB: hex(0x0B3A3A),
                          blobC: hex(0x10142E), ink: hex(0xE6EAF4), grain: 0.45, formCentre: hex(0x5FE0D2), formEdge: hex(0x1B2A8C))
         case .energize:      // JSON energize at full chroma: amber, terracotta, coral. Bold, awake.
-            return Theme(isLight: false, base: hex(0x8E5BA8), blobA: hex(0x5A4FA8), blobB: hex(0xE5533A),
-                         blobC: hex(0xF4A53A), ink: hex(0xFFF3EA), grain: 0.5, formCentre: hex(0xB02A14), formEdge: hex(0xFFF0C2))
+            return Theme(isLight: true, base: hex(0xA58BD0), blobA: hex(0x6E62C0), blobB: hex(0xE5533A),
+                         blobC: hex(0xF4A53A), ink: hex(0x1A0B14), grain: 0.5, formCentre: hex(0xD2352A), formEdge: hex(0xFFE2B8))
         case .balance:       // inspo: grainy green-yellow field
             return Theme(isLight: true, base: hex(0xEAF1D6), blobA: hex(0x9FD58C), blobB: hex(0xD9E79A),
                          blobC: hex(0xBFE3B2), ink: hex(0x1C2A19), grain: 0.75, formCentre: hex(0x2F7D35), formEdge: hex(0xD7EDB0))
@@ -61,7 +61,7 @@ struct Theme: Equatable {
                          blobC: hex(0x0A1424), ink: hex(0xE4F4F2), grain: 0.35, formCentre: hex(0x9BF2E6), formEdge: hex(0x0F5C66))
         case .energize:      // amber → hot coral and yellow
             return Theme(isLight: true, base: hex(0xB8C2F0), blobA: hex(0xE24A3B), blobB: hex(0xF08A4B),
-                         blobC: hex(0xF3C77A), ink: hex(0x1E0B0B), grain: 0.5, formCentre: hex(0xC81E0F), formEdge: hex(0xFFF8D6))
+                         blobC: hex(0xF3C77A), ink: hex(0x1E0B0B), grain: 0.5, formCentre: hex(0xE2452F), formEdge: hex(0xFFE9C9))
         case .balance:       // green → sage teal
             return Theme(isLight: true, base: hex(0xE4EEDF), blobA: hex(0xB4DDB9), blobB: hex(0xDCE8C2),
                          blobC: hex(0xA9D6C7), ink: hex(0x183026), grain: 0.6, formCentre: hex(0x2E6E5A), formEdge: hex(0xD3EBD9))

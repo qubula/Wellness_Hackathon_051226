@@ -114,8 +114,8 @@ final class SessionControllerProgramTests: XCTestCase {
             let inTeaching = t < 36
             if inTeaching {
                 switch e.step {
-                case .inhale: XCTAssertEqual(e.cue, "Press gently as you breathe in", "t=\(t)")
-                case .exhale: XCTAssertEqual(e.cue, "Ease off as you breathe out", "t=\(t)")
+                case .inhale: XCTAssertEqual(e.cue, "Breathe in as it grows", "t=\(t)")
+                case .exhale: XCTAssertEqual(e.cue, "Breathe out as it softens", "t=\(t)")
                 default: break
                 }
             } else if t < 160 {

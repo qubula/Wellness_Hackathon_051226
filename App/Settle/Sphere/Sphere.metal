@@ -79,6 +79,12 @@ static float sdEgg(float2 q, float r) {
     return length(e) - rr;
 }
 
+// Squircle (superellipse n = 4): the Apple-style rounded square.
+static float sdSquircle(float2 q, float r) {
+    float2 a = abs(q) / max(r, 1e-4);
+    return (pow(pow(a.x, 4.0) + pow(a.y, 4.0), 0.25) - 1.0) * r * 0.92;
+}
+
 static float sdRoundBox(float2 q, float r) {
     float rr = r * 0.30;
     float2 b = float2(r * 0.92) - rr;
@@ -93,7 +99,7 @@ static float sdRoundTri(float2 q, float r) {
     p.y = p.y + r * 1.05 / k;
     if (p.x + k * p.y > 0.0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
     p.x -= clamp(p.x, -2.0 * r * 1.05, 0.0);
-    return -length(p) * sign(p.y) - r * 0.14;
+    return -length(p) * sign(p.y) - r * 0.30;
 }
 
 static float sdCapsule(float2 q, float r) {
@@ -106,8 +112,8 @@ static float sdCapsule(float2 q, float r) {
 
 static float sdShape(int shape, float2 q, float r) {
     if (shape == 1) return sdEgg(q, r);
-    if (shape == 2) return sdRoundBox(q, r);
-    if (shape == 3) return sdRoundTri(q, r);
+    if (shape == 2) return sdSquircle(q, r);
+    if (shape == 3) return sdRoundTri(float2(q.x, -q.y - 0.12 * r), r * 0.92);   // point up, optically centred
     if (shape == 4) return sdCapsule(q, r);
     return sdCircle(q, r);
 }
@@ -285,7 +291,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     int nMax = min(max(nA, nB), 16);
     bool sameCount = (nA == nB);
 
-    float baseR = (0.165 + 0.085 * breath + 0.004 * beat) * mix(0.86, 1.0, intensity) * (1.0 - 0.14 * squeeze);
+    float baseR = (0.19 + 0.10 * breath + 0.005 * beat) * mix(0.86, 1.0, intensity) * (1.0 - 0.14 * squeeze);
     grain = min(grain + 0.6 * squeeze, 1.0);                     // gripping → rougher edge
     float spin = rotation + time * 0.04;
 
