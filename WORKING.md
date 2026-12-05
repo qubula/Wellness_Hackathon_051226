@@ -33,7 +33,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 ## Focus
 
 - M2 check: the app now has the camera pulse. Kuba: allow camera access, sit facing the screen in even light, rest two fingers on the trackpad, open ⌥⌘D and tap Space on each felt beat. Report camera bpm vs tap bpm, and how the sound feels.
-- Running: recorder/replay agent. Done: sound, trackpad, camera, fusion/calm/tuner.
+- All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
 - Kuba gathers UI inspiration. Final sphere and UI look waits for it.
 
 ## Next (agreed)
