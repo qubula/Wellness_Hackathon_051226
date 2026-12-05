@@ -10,7 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **Is the jump at the in → out switch still there?** The breath guide itself is proven smooth (new test, every program). If you still see it: is it the big shape, the whole background, or the text? And does it happen exactly when the haptic tick fires? One word is enough.
+  - **→** 
 
 ## AI suggestions
 
@@ -41,6 +42,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Guidance is always on again: the serif cue always says Breathe in / Breathe out / Hold (countdowns in power rounds), with a hairline under it that fills over each step so you know how long. The background zoom per breath is gentler.
 - Flicker fix: causes were the screen dimming on every blink (raw eye signal), a sharp heartbeat zoom, finger-pressure jitter on the form, and the shape morph sliding back and forth. Now everything body-driven is smoothed over 1–4 s, the heartbeat is a soft rounded swell, the form follows the smooth guide breath, and morphs only move forward.
 - One large soft form in the session, morphing circle → squircle → rounded triangle (pointing up) → line → back to a circle as you land, across the worlds. Fingers just rest (no pressing per breath). Your finger pressure only gently colours the motion. Cues: "Breathe in as it grows" / "Breathe out as it softens".
 - Visuals v5 (Kuba's 4 inspo images): smooth liquid gradients only. Soft mesh blobs (Tide/Spark/Fog), rising flame curtains (Aurora/Fire), silk ribbons (Stars/Sun/Light), rings (Tunnel). Long OKLab colour transitions, fine grain. No nachos, no tiny circles, no kaleidoscope. Energise = sunset purple → red → orange; Relax = periwinkle → peach.
