@@ -8,7 +8,12 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Decisions needed
 
-- (none open)
+- [ ] **Video tagline**: script uses "A 5-minute reset on the laptop you already own." OK, or pick another from NOTES.md?
+  - **→** 
+- [ ] **Video opening**: a short phone/webcam clip of you stressed at your desk, or a pure motion-graphics opening?
+  - **→** 
+- [ ] **Voice-over**: recorded by you, or text-to-speech?
+  - **→** 
 
 ## Kuba's proposals
 

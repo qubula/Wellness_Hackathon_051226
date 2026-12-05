@@ -13,3 +13,4 @@
 - 11:55 Merged Mistral SessionRecorder + ReplayPlayer (17 tests). Wired into AppModel: live sensors pause during replay, back to the start screen after it.
 - 12:00 Test panel (Kuba's inbox request): system check for camera/pulse/trackpad/sound/breath/tuner/recorder/replay + heart-rate test (camera vs tap, verdict, 30 s HR chart).
 - 12:05 Switched to the director tactic. Launched Mistral agents: summary (M5), README + docs, video script/storyboard.
+- 12:15 Video script (2:30, 12 scenes, 252 words VO) + storyboard + 13-min shot list in `video/` (Mistral).

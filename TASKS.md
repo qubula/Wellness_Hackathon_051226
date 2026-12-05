@@ -15,4 +15,4 @@ Package targets live in `Packages/SettleKit/Sources/<Target>`. Mistral agents ru
 | `SessionRecorder` + `ReplayMode` | `SettleRecording` | Mistral (recorder agent) | done, wired | M2–M7 |
 | Test panel (`DebugOverlay`, `HealthMonitor`) + tap-along | `App/Settle/Debug` | Claude Code | done | M2 |
 | Repo docs / README / LICENSE | `README.md`, `docs/` | Mistral (repo agent) | doing | M6 |
-| Video script, storyboard, shot list | `video/` | Mistral (video agent) | doing | before 14:30 |
+| Video script, storyboard, shot list | `video/` | Mistral (video agent) | done (script 2:30, 252 words, 7-clip shot list) | before 14:30 |
