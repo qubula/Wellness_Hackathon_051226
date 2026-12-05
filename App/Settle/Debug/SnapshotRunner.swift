@@ -51,6 +51,7 @@ enum SnapshotRunner {
             s.tuner.statusText = "keeping this, you're settling."; s.tuner.status = .keeping
             s.experience.chapter = 3; s.experience.chapterTitle = "Peak"; s.experience.chapterLine = "Notice your heartbeat."
             s.experience.chapterElapsed = 20; s.experience.cue = ""; s.experience.coherence = 0.85
+            s.body.label = .settling; s.body.confidence = 0.8
             s.experience.coherenceRewardShown = true
         },
         Case(name: "10b-relax-gathering", intent: .calm) { s in

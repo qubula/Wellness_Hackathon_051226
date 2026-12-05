@@ -27,7 +27,7 @@ struct SphereView: View {
                         .float(Float(look.grain)),
                         .float(Float(look.ripple)),
                         .float(Float(look.mist)),
-                        .float(Float(Self.intensity(state))),
+                        .float(Float(min(max(Self.intensity(state) + state.adapt.brightnessOffset, 0.2), 1.2))),
                         .float(Float(Self.heartbeat(state: state, t: timeline.date.timeIntervalSinceReferenceDate))),
                         .float(forms.shapeA),
                         .float(forms.shapeB),

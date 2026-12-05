@@ -223,6 +223,36 @@ private struct PulseReadout: View {
         .blur(radius: show ? 0 : 6)
         .animation(Motion.calm, value: show)
         .animation(.smooth(duration: 0.8), value: bpm)
+        .overlay(alignment: .topTrailing) { BodyChip(state: state).offset(y: 24) }
+    }
+}
+
+/// What the adaptive loop reads from your body right now (docs/adaptive.md). One quiet word.
+private struct BodyChip: View {
+    let state: SessionState
+
+    private var text: String {
+        switch state.body.label {
+        case .settling: return "settling ↓"
+        case .steady: return "steady"
+        case .restless: return "restless"
+        case .drowsy: return "drowsy"
+        case .energised: return "energised ↑"
+        case .unknown: return ""
+        }
+    }
+
+    var body: some View {
+        let show = (state.phase == .breathing || state.phase == .closing) && state.body.confidence > 0.3 && !text.isEmpty
+        Text(text)
+            .font(Type.label).tracking(1.2)
+            .textCase(.uppercase)
+            .opacity(show ? 0.55 : 0)
+            .id(text)
+            .transition(.blurReplace)
+            .animation(Motion.calm, value: text)
+            .animation(Motion.calm, value: show)
+            .fixedSize()
     }
 }
 
