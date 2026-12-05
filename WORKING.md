@@ -6,12 +6,14 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Ideas
 
-- 
+- the experience is still boring - it should be dynamic, constantly changing and taking the user through a journey and experience that feels engaging and interesting - also the whole screen could pulse to the rythm vs just the thing in the centre as the use is forced to just look in one place (not sure what effect this has on the quality of the experience and outcome so look into this). the colours are static, they should change and morph to achieve the goal that the user asks for.
+
+- also when i press cursor it starts but i wanted to just input text, fix that - also i want the text to be typed in when it loads meaning it shows possibile thrases such as energise me, or brain refresh and relaxing (word nicer) so that the user understands that they can type - i mean that the text appears as if it is being typed by a human and then the user is like ok i can type what i want and then types  
 
 ## Questions for Kuba
 
-- [ ] **Is the heart rate right?** Open the test panel (⌥⌘D). Top right: the live camera pulse wave with a red tick per detected beat, and your trackpad pressure below it. Tap Space on each beat you feel at your wrist or neck: does "camera" match "your taps"? It reads ~45–50 bpm now, which I suspect is half your real rate. The camera agent is fixing that.
-  - **→** 
+- [ ] **Is the heart rate right?** Open the test panel (⌥⌘D). Top right: the live camera pulse wave with a red tick per detected beat, and your trackpad pressure below it. Tap Space on each beat you feel at your wrist or neck: does "camera" match "your taps"? Halving fixed: it now reads ~90 bpm, locking after ~20 s.
+  - **→ yes i think so - but it would be nice to remove the trackpad pressure click that is the default mac output - that way the user can press how hard they like onto the trackpad without that click as if they are clicking something - not sure if that can be done so check.**
 
 ## AI suggestions
 
@@ -25,7 +27,6 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Camera bpm locks after ~20 s now, but reads about half (45–50). Fixing the harmonic choice: camera agent.
 
 ## To build
 
@@ -40,6 +41,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Camera halving fixed: live reads ~90 bpm, matching the offline spectral truth (88).
 - Live pulse view in the test panel (⌥⌘D): camera waveform, beat ticks, trackpad pressure.
 - Camera root cause fixed: the beat detector locked onto a 2.4 Hz artefact, so quality was always 0. Now there's an FFT fallback and a bpm after ~20 s.
 - Break nudge (Kuba's idea, nudge theory): after 50 min of continuous work a small glass panel slides in top-right: "You've been going for 52 min. Take a 3-minute reset?" Start / Later (snooze 20 min). Demo: ⌥⌘B, or launch with `--nudge-after 40` (seconds). Vision for the storyboard: also offer it while you wait for an AI to finish.

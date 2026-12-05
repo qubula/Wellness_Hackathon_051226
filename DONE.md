@@ -31,3 +31,4 @@
 - 13:40 v3 complete and relaunched: 3-min programs evolving per breath, silent tuner, evolving sound, visual stories. All package tests green.
 - 13:42 Adaptive loop merged: eyes (Mistral), body state + director + personalisation (Mistral), sound response (Mistral), body chip + summary adjustments (Claude Code). AGENTS rule 0: questions only in WORKING.md.
 - 13:55 Audit: fixed crash 5 s into every session (CalmScore range). Live 180 s session OK end to end. Open: camera quality 0 live, alignment bias, summary CPU. See docs/audit.md.
+- 14:17 Camera fixed (Mistral): qAgree=0 root cause, FFT fallback, halving fix. Live 90 bpm after ~20 s. Test panel live waveform (Claude Code). Break nudge (Claude Code).
