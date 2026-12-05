@@ -140,6 +140,8 @@ public enum CalmScore {
                                       breathCycleOrigin: TimeInterval = SessionTimeline.calibrateEnd,
                                       breathsTaken: Int? = nil,
                                       measuredRSA: Bool = true,
+                                      adjustments: [String] = [],
+                                      bodyStory: String = "",
                                       tensionBefore: Int? = nil,
                                       tensionAfter: Int? = nil) -> SessionSummary {
         let window: TimeInterval = 40
@@ -160,7 +162,9 @@ public enum CalmScore {
             tensionAfter: tensionAfter,
             breathsTaken: breaths,
             peakBPM: peak,
-            measuredRSA: measuredRSA
+            measuredRSA: measuredRSA,
+            adjustments: adjustments,
+            bodyStory: bodyStory
         )
     }
 }
