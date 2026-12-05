@@ -32,6 +32,8 @@ final class AppModel {
     @ObservationIgnored let autoStart = AutoStart()
     @ObservationIgnored var replay: ReplayPlayer!
     let health = HealthMonitor()
+    /// Onboarding step: false = "what do you need?" (fingers ignored), true = "rest two fingers".
+    var readyToStart = false
     @ObservationIgnored let nudge = BreakNudge()
 
     init() {
@@ -57,6 +59,7 @@ final class AppModel {
         replay.requestSessionStart = { [weak self] in self?.controller.startSession() }
         replay.onFinished = { [weak self] in self?.endReplay() }
         autoStart.onStart = { [weak self] in self?.start() }
+        autoStart.canStart = { [weak self] in self?.readyToStart ?? false }
         // DECISION: the call site passes the BeatLog (capture list, no retain cycle) — this is
         // the one line outside makeSummary that had to change so makeSummary can read the log.
         controller.onFinish = { [beatLog] state in
@@ -67,8 +70,8 @@ final class AppModel {
             nudge.onStart = { [weak self] in
                 NSApp.activate(ignoringOtherApps: true)
                 NSApp.windows.first?.makeKeyAndOrderFront(nil)
+                // Open on step 1 (what do you need?) so the user chooses first.
                 if self?.state.phase == .summary { self?.reset() }
-                self?.start()
             }
             nudge.begin()
         }   // snapshots: no sensors, no sound
@@ -78,6 +81,7 @@ final class AppModel {
     }
 
     func start() {
+        readyToStart = false
         controller.startSession(program: SessionProgram.forIntent(state.intent))
     }
 
@@ -88,6 +92,7 @@ final class AppModel {
         Presets.select(intent: intent, activeIndex: state.tuner.activePreset)
         state.intent = intent
         state.tuner.activePreset = 0
+        readyToStart = true
         ThemeAnimator.shared.set(intent)
     }
 
@@ -101,6 +106,7 @@ final class AppModel {
     }
 
     func reset() {
+        readyToStart = false
         controller.reset()
     }
 
@@ -170,12 +176,14 @@ final class AppModel {
 @MainActor
 final class AutoStart: SessionModule {
     var onStart: (() -> Void)?
+    /// Fingers only start a session once the user has chosen what they need (onboarding step 2).
+    var canStart: () -> Bool = { true }
     private var downSince: TimeInterval?
 
     func start(state: SessionState, clock: SessionClock) {}
 
     func tick(state: SessionState) {
-        guard state.phase == .idle else { downSince = nil; return }
+        guard state.phase == .idle, canStart() else { downSince = nil; return }
         if state.touch.fingersDown {
             if downSince == nil { downSince = state.now }
             if let since = downSince, state.now - since > 1.0 {

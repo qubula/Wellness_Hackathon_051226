@@ -24,7 +24,7 @@ enum SnapshotRunner {
         Case(name: "03-idle-resolving", intent: .calm, resolving: true),
         Case(name: "04-idle-result-focus", intent: .focus,
              result: IntentResult(intent: .focus, reason: "A clear, steady rhythm for deep work")),
-        Case(name: "05-idle-energize", intent: .energize, result: IntentResult(intent: .energize, reason: nil)),
+        Case(name: "05-idle-energize", intent: .energize, result: IntentResult(intent: .energize, reason: "Quick rounds to wake you up")),
         Case(name: "06-idle-balance", intent: .balance, result: IntentResult(intent: .balance, reason: nil)),
         Case(name: "07-idle-grounding", intent: .grounding, result: IntentResult(intent: .grounding, reason: nil)),
         Case(name: "08-calibrating", intent: .calm) { s in

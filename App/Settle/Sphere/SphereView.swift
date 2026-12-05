@@ -75,12 +75,22 @@ struct SphereView: View {
     @MainActor
     static func formUniforms(state: SessionState, date: Date) -> Evolution.Frame {
         let anim = ThemeAnimator.shared
-        let p = state.phase == .idle ? 0 : min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1)
-        var f = Evolution.frame(state.intent, p: p, breath: state.breath.phase)
+        // Idle shows the goal's calm resting form (its end state); a session morphs from it into the
+        // story's opening over the first 5 s, so nothing jumps.
+        let rest = Evolution.frame(state.intent, p: 1, breath: state.breath.phase)
+        var f: Evolution.Frame
+        if state.phase == .idle || state.phase == .summary {
+            f = rest
+        } else {
+            let p = min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1)
+            let live = Evolution.frame(state.intent, p: p, breath: state.breath.phase)
+            let x = min(max(state.elapsed / 5, 0), 1)
+            f = x < 1 ? Evolution.blend(rest, live, Float(x * x * (3 - 2 * x))) : live
+        }
         // Intent change at idle: morph from the previous intent's opening frame.
         let themeP = anim.progress(at: date)
         if anim.fromIntent != anim.toIntent && themeP < 1 {
-            let from = Evolution.frame(anim.fromIntent, p: 0, breath: state.breath.phase)
+            let from = Evolution.frame(anim.fromIntent, p: 1, breath: state.breath.phase)
             f = Evolution.blend(from, f, Float(themeP))
         }
         let pv = SphereFormPreview.shared

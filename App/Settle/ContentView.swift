@@ -15,7 +15,7 @@ struct ContentView: View {
 
     var body: some View {
         let state = model.state
-        SceneView(state: state, draft: buffer.text, resolving: resolving, result: result,
+        SceneView(state: state, draft: buffer.text, resolving: resolving, result: model.readyToStart ? result : nil,
                   health: model.health, onChoose: choose, onDone: { model.reset() })
             .contentShape(Rectangle())
             .onTapGesture { focused = true }   // clicking never starts a session (Kuba): type, or rest fingers
@@ -55,11 +55,11 @@ struct ContentView: View {
         let effect = next.apply(key)
         withAnimation(Motion.snappy) {
             buffer = next
-            if effect == .changed { result = nil }
+            if effect == .changed { result = nil; if !next.text.isEmpty { model.readyToStart = false } }
         }
         switch effect {
         case .submit(let text): submit(text)
-        case .startSession: model.start()
+        case .startSession: if model.readyToStart { model.start() }
         case .none, .changed: break
         }
         return .handled
@@ -135,7 +135,7 @@ struct SceneView: View {
             }
 
             if state.phase == .idle {
-                SuggestionPills(selected: state.intent, onChoose: onChoose)
+                SuggestionPills(selected: result?.intent, onChoose: onChoose)
                     .opacity(introduced ? 1 : 0)
                     .animation(.smooth(duration: 0.8).delay(0.8), value: introduced)
                     .padding(28)
@@ -320,8 +320,8 @@ private struct BottomLines: View {
         case .idle:
             if !draft.isEmpty { return "Press Return" }
             if resolving { return "Tuning to you" }
-            if let result { return result.reason ?? "Rest two fingers on the trackpad to begin" }
-            return "Type what you need, or rest two fingers on the trackpad"
+            if let result { return result.reason ?? "" }
+            return "Type what you need and press Return, or pick one below"
         case .calibrating:
             return ""
         case .breathing:
@@ -354,6 +354,10 @@ private struct BottomLines: View {
             .frame(height: 76)
             .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
 
+            if state.phase == .idle, result != nil, draft.isEmpty, !resolving {
+                FingersHint().transition(.blurReplace.combined(with: .offset(y: 6)))
+            }
+
             Text(secondary)
                 .font(Type.body)
                 .tracking(0.2)
@@ -365,6 +369,33 @@ private struct BottomLines: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: 760)
+    }
+}
+
+/// Step 2 of onboarding: a small trackpad with two resting fingers, gently pulsing.
+private struct FingersHint: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                let press = 0.5 - 0.5 * cos(t * 2 * .pi / 2.2)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7).stroke(.primary.opacity(0.45), lineWidth: 1.2)
+                        .frame(width: 46, height: 30)
+                    HStack(spacing: 7) {
+                        Circle().frame(width: 8, height: 8)
+                        Circle().frame(width: 8, height: 8)
+                    }
+                    .scaleEffect(1 + 0.25 * press)
+                    .opacity(0.55 + 0.35 * press)
+                }
+            }
+            .frame(width: 46, height: 30)
+            Text("Now rest two fingers on the trackpad")
+                .font(.system(size: 16, weight: .medium))
+                .opacity(0.85)
+        }
+        .padding(.top, 4)
     }
 }
 
@@ -429,7 +460,7 @@ private struct Caret: View {
 // MARK: - Suggestion pills (Liquid Glass on macOS 26+)
 
 private struct SuggestionPills: View {
-    let selected: SessionIntent
+    let selected: SessionIntent?
     let onChoose: (SessionIntent) -> Void
 
     private let items: [(String, SessionIntent)] = [
