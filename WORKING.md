@@ -12,8 +12,6 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 - [ ] **Hold glitch: fixed?** Two causes found and fixed: the sound jumped in level at the start and end of every hold (audible click), and the trackpad ticks used a guessed hold length (mistimed ticks). Visual steps are proven stable by a new test. If it still glitches: is it sound, the fingers (haptics), or the picture?
   - **→** 
-- [ ] **Deadline 16:30 (~25 min)**: stop features now and do the README + short demo prep, or keep polishing the app until the end?
-  - **→** 
 
 ## AI suggestions
 
@@ -44,6 +42,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Pitch film, first full cut: `albacore/video/out/settle-film.mp4` (~40 s). It's the other agent's 16 s intro (code rush → Claude bar → Settle nudge → "your body is the controller") followed by the product, using real app frames rendered by the app itself (`Settle --film-frames`): say what you need → just type → rest two fingers → it breathes with you → your body unlocks the next world (Tide → Aurora) → every goal, its own journey (Energise fire, Focus tunnel) → camera + trackpad on your Mac → your story → Settle close. Swiss black cards, hard cuts, snappy. Composition `SettleFilm` in `albacore/video/src/AppFilm.tsx` (not committed there, since the other agent owns that worktree).
 - Typing glitch fixed: the example phrases and your typed words are now the same single line with a caret in the same font, so nothing swaps or jumps when you start typing.
 - Removed the "01 — SPARK" numbering and the HEART · BREATH · EYES row. During a session: only the three thin world bars (top left), BPM (top right) and the breath cue.
 - Text steps back once the exercise starts: cue 36 pt (was 112), countdown 56, a new world's name 64 for a moment. The start screen stays large.
