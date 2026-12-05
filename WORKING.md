@@ -40,7 +40,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
-- Repo formatting pass (16:30, on Kuba's go): README rewritten for the final v3 + adaptive product with a screenshot gallery, 13 real app renders added under `docs/media/`, docs index + architecture updated to shipped state, video drafts marked v1-era.
+- Repo formatting pass (16:30–16:45, on Kuba's go): README rewritten as a judge-facing report (why / philosophy / design-decision story, technologies, science) led by logo + banner + animated hero GIF, with a full screenshot gallery; media in `docs/media/` built from the app's own frames (banner, logo, hero.gif from `film/breathe/`) and snapshots; docs index + architecture updated to shipped state; video drafts marked v1-era.
 - v3 experience: 3-min sessions, 7 goal-specific programs that evolve every breath (breath, visuals, sound), 5-part arc, live heart–breath sync with visible reward, trackpad haptics, no chatter.
 - Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
 - Testing: typing logic unit-tested (backspace, Return, Esc). `tools/snapshots.sh` renders every screen to PNG so layout is checked before handover.
