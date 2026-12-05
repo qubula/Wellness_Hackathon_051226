@@ -41,6 +41,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Text steps back once the exercise starts: cue 36 pt (was 112), countdown 56, a new world's name 64 for a moment. The start screen stays large.
 - Smoothness root cause: the breath value was updated by a 60 Hz timer not synced to the display (~100 fps), so the form and background zoom moved in uneven steps. Now it's smoothed at render time. The breath-scaled text is removed. Measured ~100 fps, CPU ~26 %.
 - Lifting your fingers now visibly matters: the journey pauses (progress stops) and the big line says "Fingers back on the trackpad" until you return.
 - Swiss redesign: one typeface (Helvetica Neue), two extremes (112–160 pt display vs 11 pt tracked labels, one 15 pt body), everything flush-left on one 40 pt margin. No serif, no dots, no decoration. The new world's name appears huge when you unlock it. Story cards use the same system.
