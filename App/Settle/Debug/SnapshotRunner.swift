@@ -17,7 +17,97 @@ enum SnapshotRunner {
         var setup: (SessionState) -> Void = { _ in }
     }
 
-    static var isActive: Bool { CommandLine.arguments.contains("--snapshots") }
+    static var isActive: Bool { CommandLine.arguments.contains("--snapshots") || CommandLine.arguments.contains("--film-frames") }
+
+    /// `--film-frames`: render animated app footage (1920×1080 PNG sequences) for the pitch video.
+    static func renderFilmFrames() {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Settle/film")
+        try? FileManager.default.removeItem(at: root)
+        let size = CGSize(width: 1920, height: 1080)
+        func shot(_ name: String, frames: Int, intent: SessionIntent,
+                  _ build: (Int, Double, SessionState) -> (draft: String, result: IntentResult?, cards: [StoryCard])) {
+            let dir = root.appendingPathComponent(name)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            Presets.select(intent: intent); Presets.select(intent: intent)
+            ThemeAnimator.shared.jump(to: intent)
+            for f in 0..<frames {
+                let x = Double(f) / Double(max(frames - 1, 1))
+                let state = SessionState(); state.intent = intent; state.touch.fingersDown = true
+                let extra = build(f, x, state)
+                let view = SceneView(state: state, draft: extra.draft, resolving: false, result: extra.result, storyCards: extra.cards)
+                    .frame(width: size.width, height: size.height)
+                let r = ImageRenderer(content: view); r.scale = 1
+                if let img = r.nsImage, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                   let png = rep.representation(using: .png, properties: [:]) {
+                    try? png.write(to: dir.appendingPathComponent(String(format: "%03d.png", f)))
+                }
+            }
+            NSLog("film: %@ %d frames", name, frames)
+        }
+        // 1. Say what you need: "help me unwind" typed out.
+        let phrase = Array("help me unwind")
+        shot("type", frames: 45, intent: .calm) { f, _, _ in
+            let n = min(phrase.count, f / 2)
+            return (String(phrase.prefix(n)), nil, [])
+        }
+        // 2. Chosen → rest your fingers.
+        shot("chosen", frames: 30, intent: .calm) { _, _, _ in
+            ("", IntentResult(intent: .calm, reason: "Slow breaths to help you unwind"), [])
+        }
+        // 3. Relax: breathing in Tide, the form breathes.
+        shot("breathe", frames: 90, intent: .calm) { f, x, s in
+            s.phase = .breathing; s.elapsed = 20 + x * 10
+            s.breath = BreathState(phase: 0.5 - 0.5 * cos(x * 2 * .pi), isInhaling: x < 0.5)
+            s.experience.step = x < 0.5 ? .inhale : .exhale
+            s.experience.stepProgress = x < 0.5 ? x * 2 : (x - 0.5) * 2
+            s.world.index = 0; s.world.name = "Tide"; s.world.progress = 0.3 + 0.5 * x; s.world.timeInWorld = 10
+            s.experience.chapterElapsed = 10
+            s.pulse = PulseReading(bpm: 78 - 4 * x, smoothedBPM: 78 - 4 * x, quality: 0.7, source: .camera)
+            return ("", nil, [])
+        }
+        // 4. Unlock: Aurora arrives (world name large, form morphing).
+        shot("unlock", frames: 60, intent: .calm) { f, x, s in
+            s.phase = .breathing; s.elapsed = 55 + x * 3
+            s.breath = BreathState(phase: 0.7 + 0.2 * sin(x * .pi), isInhaling: true)
+            s.world.index = 1; s.world.name = "Aurora"; s.world.transition = min(1, x * 1.4)
+            s.world.timeInWorld = 4 + x * 20; s.world.progress = 0.1
+            s.experience.chapterElapsed = x * 2.2
+            s.pulse = PulseReading(bpm: 72, smoothedBPM: 72, quality: 0.7, source: .camera)
+            return ("", nil, [])
+        }
+        // 5. Energise: Fire, fast countdown.
+        shot("energise", frames: 60, intent: .energize) { f, x, s in
+            s.phase = .breathing; s.elapsed = 70 + x * 4
+            s.breath = BreathState(phase: 0.5 - 0.5 * cos(x * 4 * .pi))
+            s.world.index = 1; s.world.name = "Fire"; s.world.timeInWorld = 20; s.world.transition = 1
+            s.experience.cue = String(12 - Int(x * 4))
+            s.experience.chapterElapsed = 10
+            s.pulse = PulseReading(bpm: 84 + 6 * x, smoothedBPM: 84 + 6 * x, quality: 0.7, source: .camera)
+            return ("", nil, [])
+        }
+        // 6. Focus: tunnel.
+        shot("focus", frames: 45, intent: .focus) { f, x, s in
+            s.phase = .breathing; s.elapsed = 60 + x * 3
+            s.breath = BreathState(phase: 0.5 - 0.5 * cos(x * 2 * .pi))
+            s.experience.step = .holdIn
+            s.world.index = 1; s.world.name = "Tunnel"; s.world.timeInWorld = 20; s.world.transition = 1
+            s.experience.chapterElapsed = 10
+            return ("", nil, [])
+        }
+        // 7. The story recap.
+        shot("story", frames: 2, intent: .calm) { f, _, s in
+            s.phase = .summary; s.summary = SessionSummary(duration: 120)
+            let cards = f == 0
+                ? [StoryCard(kicker: "YOUR HEART", big: "−7 bpm", line: "Your heart slowed from 78 to 71 bpm. That's your body letting go.",
+                             chart: .line([78, 78, 77, 76, 76, 75, 74, 73, 73, 72, 71, 71]))]
+                : [StoryCard(kicker: "YOUR JOURNEY", big: "Stars", line: "You unlocked 2 of 2 worlds with your body in 1:52.",
+                             chart: .worlds(names: ["Tide", "Aurora", "Stars"], reached: 2))]
+            return ("", nil, cards)
+        }
+        NSLog("film frames written to %@", root.path)
+        NSApp.terminate(nil)
+    }
 
     static let cases: [Case] = [
         Case(name: "01-idle-calm", intent: .calm),

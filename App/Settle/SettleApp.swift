@@ -9,7 +9,10 @@ struct SettleApp: App {
         WindowGroup("Settle") {
             ContentView()
                 .environment(model)
-                .task { if SnapshotRunner.isActive { SnapshotRunner.run() } }
+                .task {
+                    if CommandLine.arguments.contains("--film-frames") { SnapshotRunner.renderFilmFrames() }
+                    else if SnapshotRunner.isActive { SnapshotRunner.run() }
+                }
                 .frame(minWidth: 720, minHeight: 520)
                 .preferredColorScheme(.dark)
         }
