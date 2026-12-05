@@ -13,6 +13,7 @@ Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `W
 6. Items under **AI proposals** are NOT agreed work until Kuba approves them (ticks the box or says so in chat). Then move them to **Next (agreed)**.
 7. Kuba mainly edits **My notes** and approves proposals. Agents edit everything else directly. Never delete Kuba's notes. Move them if needed.
 8. Put only blocking questions under **Decisions needed**. Format each as `- [ ] **Topic**: question`, followed by an indented answer line `  - **→** ` where Kuba writes the answer. When an answer is filled in, act on it and move the item to **Next (agreed)** or `NOTES.md`. AI proposals that need more than a tick get the same `**→**` line.
+8b. **My ideas (inbox)** in `WORKING.md` is Kuba's raw dump. Every time you read `WORKING.md`, turn each new inbox item into a clean one-line entry under **Kuba's proposals**: `- [ ] **Short title**: what it means. *How:* approach. *Cost:* time. *Risk:* if any.`, plus an indented `  - **→** ` line. Then remove it from the inbox. Keep Kuba's wording and intent, and don't drop details. A ticked Kuba proposal moves to **Next (agreed)** like any approval.
 9. When spawning or instructing another agent, give it these rules and point it at the relevant files.
 
 ## Code

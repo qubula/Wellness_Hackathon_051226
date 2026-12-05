@@ -36,9 +36,21 @@ Write your answer after **→**. Once you answer, the AI moves the decision into
 | 16:00–16:30 | M7 demo hardening, final push, submit                      |                                                                      |
 
 
+## My ideas (inbox)
+
+Dump ideas here in any form: rough notes, links, half-sentences. The AI rewrites each one into **Kuba's proposals** below and clears it from here.
+
+- 
+
+## Kuba's proposals
+
+Your ideas, cleaned up by the AI, with how it would build each one, the cost, and any risk. Tick to go ahead, or reply after **→**.
+
+- (none yet)
+
 ## AI proposals
 
-- [ ] Cut the trackpad pulse attempt entirely (no 45 min timebox). The trackpad does finger-down + pressure/tension only. *Why:* with 5 h left, it's the riskiest item and the demo doesn't need it.
+- (none open)
 
 ## My notes
 
