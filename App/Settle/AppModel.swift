@@ -25,6 +25,7 @@ final class AppModel {
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
     @ObservationIgnored let sound = SoundEngine()
+    @ObservationIgnored let haptics = BreathHaptics()
     @ObservationIgnored let autoStart = AutoStart()
     @ObservationIgnored var replay: ReplayPlayer!
     let health = HealthMonitor()
@@ -44,6 +45,7 @@ final class AppModel {
         controller.add(replay)
         controller.add(recorder)
         controller.add(sound)
+        controller.add(haptics)
         controller.add(autoStart)
         controller.add(health)
         replay.requestSessionStart = { [weak self] in self?.controller.startSession() }

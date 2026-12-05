@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import SettleCore
 
 /// The values `tick()` copies into the render thread. Plain fixed-size value type —
 /// copied wholesale, never allocated on the audio thread.
@@ -14,6 +15,8 @@ struct SoundParams: Equatable, Sendable {
     var breathDepth: Double = 0
     /// Smoothed BPM for the heartbeat (S3: steady tempo from smoothed BPM). nil = heartbeat off.
     var bpm: Double? = nil
+    /// Breathing tempo of the current program pattern (for power-round detection).
+    var breathBPM: Double = 6
 
     // Preset crossfade (C1): A = previous preset, B = active preset, blend 0...1 (1 = fully B).
     var baseHzA: Double = 174.6
@@ -25,6 +28,16 @@ struct SoundParams: Equatable, Sendable {
     var airB: Double = 0.10
     var bellsB: Double = 0
     var blend: Double = 1
+
+    // Experience arc (docs/experience.md): per-program layers, step events, coherence.
+    var intent: SessionIntent = .calm
+    var chapter: Int = 0
+    var step: BreathStep = .inhale
+    var stepProgress: Double = 0
+    var stepCounter: Int = 0
+    var intensity: Double = 0.5
+    var visualEnergy: Double = 0.2
+    var coherence: Double = 0
 }
 
 /// Lock-free single-writer / single-reader parameter block (seqlock).

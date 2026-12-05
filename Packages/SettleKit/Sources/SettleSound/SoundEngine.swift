@@ -34,6 +34,12 @@ public final class SoundEngine: SessionModule {
         try SessionPreview.render(to: url, seconds: seconds, sampleRate: sampleRate)
     }
 
+    /// Renders 20 s of Energise (power round) + 20 s of Relax to a WAV (no audio hardware).
+    /// Used by the tests to produce `tools/out/sound_preview_programs.wav`.
+    public func renderProgramsPreview(to url: URL, secondsPerProgram: Double = 20, sampleRate: Double = 44100) throws -> SoundRenderStats {
+        try SessionPreview.renderPrograms(to: url, secondsPerProgram: secondsPerProgram, sampleRate: sampleRate)
+    }
+
     // MARK: - SessionModule
 
     public func start(state: SessionState, clock: SessionClock) {
@@ -83,6 +89,16 @@ public final class SoundEngine: SessionModule {
         p.breathCycle = state.breath.cycle
         p.breathDepth = depth
         p.bpm = state.pulse.smoothedBPM
+        p.breathBPM = state.breath.breathsPerMinute
+        // Experience arc (docs/experience.md): program layers, breath-step events, coherence.
+        p.intent = state.intent
+        p.chapter = state.experience.chapter
+        p.step = state.experience.step
+        p.stepProgress = state.experience.stepProgress
+        p.stepCounter = state.experience.stepCounter
+        p.intensity = state.experience.intensity
+        p.visualEnergy = state.experience.visualEnergy
+        p.coherence = state.experience.coherence
         if let prevId = state.tuner.previousPreset {
             // C1: ~8 s crossfade from the previous preset, driven by tuner.blend.
             let prev = Presets.preset(prevId)

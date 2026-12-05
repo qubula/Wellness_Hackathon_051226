@@ -20,6 +20,15 @@ final class SettleSoundSmokeTests: XCTestCase {
             state.breath = BreathState(phase: 0.8, isInhaling: false, cycle: 2)
             state.pulse = PulseReading(smoothedBPM: 68)
             state.tuner = TunerState(activePreset: 1, previousPreset: 3, blend: 0.4)
+            state.intent = .energize
+            state.experience = ExperienceState()
+            state.experience.chapter = 2
+            state.experience.step = .holdIn
+            state.experience.stepProgress = 0.5
+            state.experience.stepCounter = 7
+            state.experience.intensity = 1.0
+            state.experience.visualEnergy = 1.0
+            state.experience.coherence = 0.6
             engine.tick(state: state)
         }
         // heartbeat off when smoothedBPM is nil

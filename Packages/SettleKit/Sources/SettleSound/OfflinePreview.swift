@@ -23,31 +23,18 @@ public struct SoundRenderStats: Sendable, Equatable {
     }
 }
 
-/// Offline render of a simulated session to a 16-bit PCM WAV — no audio hardware needed.
-///
-/// Simulation (matches the brief's session): 4 s in / 6 s out breath, smoothedBPM 68,
-/// preset 0 crossfading to preset 2 over 8 s starting at t = 12 s, gentle 3 s fade in/out.
+/// Offline renders of simulated sessions to 16-bit PCM WAV — no audio hardware needed.
 enum SessionPreview {
+    /// The original 30 s simulated session: 4 s in / 6 s out breath, smoothedBPM 68,
+    /// preset 0 crossfading to preset 2 over 8 s from t = 12 s, gentle 3 s fade in/out.
     static func render(to url: URL, seconds: Double = 30, sampleRate: Double = 44100) throws -> SoundRenderStats {
         let sr = sampleRate
-        let synth = SoundSynth(sampleRate: sr)
         let total = Int(seconds * sr)
-        let block = 256
-        var left = [Float](repeating: 0, count: total)
-        var right = [Float](repeating: 0, count: total)
-
+        let synth = SoundSynth(sampleRate: sr)
         let p0 = Presets.preset(0)
         let p2 = Presets.preset(2)
 
-        var peak = 0.0, sumSq = 0.0, maxDelta = 0.0
-        var nanCount = 0
-        var prevL = 0.0, prevR = 0.0
-
-        var frame = 0
-        while frame < total {
-            let n = min(block, total - frame)
-            let t = Double(frame) / sr
-
+        let (stats, left, right) = renderBlocks(synth: synth, total: total, sr: sr) { t in
             var p = SoundParams()
             // Breath 4 s in / 6 s out. DECISION: the same cosine ease as BreathPacer is
             // re-implemented here because SettleSound must not depend on SettleSession.
@@ -61,6 +48,7 @@ enum SessionPreview {
             p.isInhaling = inhaling
             p.breathCycle = cycle
             p.breathDepth = 1
+            p.breathBPM = 6
             p.bpm = 68
             // Gentle 3 s fade in/out so the file starts and ends clean.
             var level = min(1, t / 3) * 0.85
@@ -70,7 +58,113 @@ enum SessionPreview {
             p.blend = min(1, max(0, (t - 12) / 8))
             p.baseHzA = p0.baseHz; p.brightnessA = p0.brightness; p.airA = p0.air; p.bellsA = p0.bells
             p.baseHzB = p2.baseHz; p.brightnessB = p2.brightness; p.airB = p2.air; p.bellsB = p2.bells
+            p.intent = .calm
+            p.chapter = 2
+            p.intensity = 0.8
+            p.visualEnergy = 0.2
+            return p
+        }
+        try writeWav(left: left, right: right, sampleRate: sr, to: url)
+        return stats
+    }
 
+    /// 20 s of Energise (power round, 1.2 s in / 1.2 s out, 25 br/min) + 20 s of Relax
+    /// (4-0-6), with the experience arc fields driven per program — the anti-monotony check.
+    static func renderPrograms(to url: URL, secondsPerProgram: Double = 20, sampleRate: Double = 44100) throws -> SoundRenderStats {
+        let sr = sampleRate
+        let seg = secondsPerProgram
+        let total = Int(2 * seg * sr)
+        let synth = SoundSynth(sampleRate: sr)
+        let power = BreathPattern([.init(.inhale, 1.2), .init(.exhale, 1.2)])
+        let relax = BreathPattern.box(4, 0, 6, 0)
+        let energizePreset = Presets.presets(for: .energize)[0]
+        let calmPreset = Presets.presets(for: .calm)[0]
+
+        let (stats, left, right) = renderBlocks(synth: synth, total: total, sr: sr) { t in
+            let inEnergise = t < seg
+            let pattern = inEnergise ? power : relax
+            let lt = t.truncatingRemainder(dividingBy: pattern.period)
+            let (step, progress, counter) = Self.stepAt(pattern: pattern, local: lt, cycle: Int(floor(t / pattern.period)))
+            let e = (1 - cos(.pi * min(max(progress, 0), 1))) / 2
+            var p = SoundParams()
+            switch step {
+            case .inhale, .topUp: p.breathPhase = e
+            case .holdIn:         p.breathPhase = 1
+            case .exhale:         p.breathPhase = 1 - e
+            case .holdOut:        p.breathPhase = 0
+            }
+            p.isInhaling = (step == .inhale || step == .topUp || step == .holdIn)
+            p.breathCycle = Int(floor(t / pattern.period))
+            p.breathDepth = 1
+            p.breathBPM = pattern.breathsPerMinute
+            p.bpm = 68
+            p.step = step
+            p.stepProgress = progress
+            p.stepCounter = counter
+            if inEnergise {
+                p.intent = .energize
+                p.chapter = 2
+                p.intensity = 1.0
+                p.visualEnergy = 1.0
+                p.coherence = min(0.7, t / seg * 0.7)
+                p.baseHzA = energizePreset.baseHz; p.brightnessA = energizePreset.brightness
+                p.airA = energizePreset.air; p.bellsA = energizePreset.bells
+                p.baseHzB = energizePreset.baseHz; p.brightnessB = energizePreset.brightness
+                p.airB = energizePreset.air; p.bellsB = energizePreset.bells
+            } else {
+                p.intent = .calm
+                p.chapter = 2
+                p.intensity = 0.6
+                p.visualEnergy = 0.2
+                p.coherence = max(0.2, 0.7 - (t - seg) / seg * 0.5)
+                p.baseHzA = calmPreset.baseHz; p.brightnessA = calmPreset.brightness
+                p.airA = calmPreset.air; p.bellsA = calmPreset.bells
+                p.baseHzB = calmPreset.baseHz; p.brightnessB = calmPreset.brightness
+                p.airB = calmPreset.air; p.bellsB = calmPreset.bells
+            }
+            p.blend = 1
+            // 2 s fade in at the very start, 2 s fade out at the very end.
+            var level = min(1, t / 2) * 0.85
+            let end = 2 * seg
+            if t > end - 2 { level *= max(0, (end - t) / 2) }
+            p.level = level
+            return p
+        }
+        try writeWav(left: left, right: right, sampleRate: sr, to: url)
+        return stats
+    }
+
+    /// Which breath step is active at `local` seconds into the cycle, its progress and the
+    /// global step counter (increments on every step change).
+    private static func stepAt(pattern: BreathPattern, local: Double, cycle: Int) -> (BreathStep, Double, Int) {
+        var acc = 0.0
+        var counter = cycle * pattern.steps.count
+        for s in pattern.steps {
+            if local < acc + s.seconds {
+                return (s.step, (local - acc) / s.seconds, counter)
+            }
+            acc += s.seconds
+            counter += 1
+        }
+        let last = pattern.steps.last!
+        return (last.step, 1, counter)
+    }
+
+    /// Render `total` frames in blocks, building params per block from `paramAt(t)`, and
+    /// accumulate the clean-audio stats (no NaN, peak, max sample delta).
+    private static func renderBlocks(synth: SoundSynth, total: Int, sr: Double,
+                                     paramAt: (Double) -> SoundParams) -> (SoundRenderStats, [Float], [Float]) {
+        let block = 256
+        var left = [Float](repeating: 0, count: total)
+        var right = [Float](repeating: 0, count: total)
+        var peak = 0.0, sumSq = 0.0, maxDelta = 0.0
+        var nanCount = 0
+        var prevL = 0.0, prevR = 0.0
+        var frame = 0
+        while frame < total {
+            let n = min(block, total - frame)
+            let t = Double(frame) / sr
+            let p = paramAt(t)
             left.withUnsafeMutableBufferPointer { lb in
                 right.withUnsafeMutableBufferPointer { rb in
                     synth.render(p,
@@ -78,7 +172,6 @@ enum SessionPreview {
                                  right: UnsafeMutableBufferPointer(start: rb.baseAddress! + frame, count: n))
                 }
             }
-
             for i in frame..<frame + n {
                 let l = Double(left[i]), r = Double(right[i])
                 if l.isNaN || r.isNaN { nanCount += 1 }
@@ -90,11 +183,9 @@ enum SessionPreview {
             }
             frame += n
         }
-
         let rms = sqrt(sumSq / Double(2 * max(total, 1)))
-        try writeWav(left: left, right: right, sampleRate: sr, to: url)
-        return SoundRenderStats(frames: total, sampleRate: sr, peak: peak, rms: rms,
-                                nanCount: nanCount, maxDelta: maxDelta)
+        return (SoundRenderStats(frames: total, sampleRate: sr, peak: peak, rms: rms,
+                                 nanCount: nanCount, maxDelta: maxDelta), left, right)
     }
 
     /// Minimal 16-bit PCM stereo WAV writer (little-endian, as WAV requires; ARM/x86 are LE).
