@@ -24,8 +24,11 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Fix: camera finds the face and beats, but quality stays 0, so no bpm is shown. Camera agent is measuring live data and recalibrating.
-- Design v1 is in, waiting for Kuba's feedback: grainy OKLab gradient fields, light or dark per intent, soft gradient forms with sprayed edges, serif type, blur transitions, type-to-start, glass pills. Next pass: per-intent shape/pace mapping, summary polish. Claude Code.
+- Experience redesign (Kuba: Energise not energising, monotonous). Spec in [docs/experience.md](docs/experience.md): each intent is its own program with its own tempo and breath pattern, a 5-chapter arc, live heart–breath coherence made visible, trackpad haptics.
+  - Breathing programs + chapters + cues: Mistral (programs agent).
+  - Sound per program + trackpad haptics: Mistral (sound agent).
+  - Visuals: chapter titles, progress line, countdown, coherence glow/ring, per-intent forms, vivid Energise: done, Claude Code.
+  - Live coherence meter + tuner: done, Mistral.
 
 ## To build
 
