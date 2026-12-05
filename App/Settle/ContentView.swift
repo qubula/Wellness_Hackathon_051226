@@ -130,6 +130,13 @@ struct SceneView: View {
             .padding(.horizontal, 40)
             .padding(.top, 20)
 
+            if state.phase != .idle && state.phase != .summary {
+                ChapterOverlay(state: state)
+                    .padding(.top, 22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .transition(.opacity)
+            }
+
             if state.phase == .idle {
                 SuggestionPills(selected: state.intent, onChoose: onChoose)
                     .opacity(introduced ? 1 : 0)
@@ -200,11 +207,61 @@ private struct PulseReadout: View {
                 .font(.system(size: 17, weight: .regular, design: .serif).monospacedDigit())
                 .contentTransition(.numericText())
             Text("BPM").font(Type.label).tracking(1.2).opacity(0.55)
+            if state.experience.coherence > 0.02 {
+                HStack(spacing: 3) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Capsule().frame(width: 3, height: 10)
+                            .opacity(state.experience.coherence * 5 > Double(i) + 0.5 ? 0.85 : 0.18)
+                    }
+                }
+                .padding(.leading, 8)
+                .help("Heart–breath coherence")
+                .animation(.smooth(duration: 0.6), value: Int(state.experience.coherence * 5))
+            }
         }
         .opacity(show ? 0.8 : 0)
         .blur(radius: show ? 0 : 6)
         .animation(Motion.calm, value: show)
         .animation(.smooth(duration: 0.8), value: bpm)
+    }
+}
+
+// MARK: - Chapter overlay (progress line + chapter title)
+
+private struct ChapterOverlay: View {
+    let state: SessionState
+    private let starts: [Double] = [0, 30, 90, 180, 240, 300]
+
+    var body: some View {
+        let e = state.elapsed
+        let x = state.experience
+        let showTitle = x.chapterElapsed < 3.8 && !x.chapterTitle.isEmpty
+        VStack(spacing: 18) {
+            HStack(spacing: 4) {
+                ForEach(0..<5, id: \.self) { i in
+                    let p = min(max((e - starts[i]) / (starts[i + 1] - starts[i]), 0), 1)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.primary.opacity(0.14))
+                            Capsule().fill(.primary.opacity(0.6)).frame(width: g.size.width * p)
+                        }
+                    }
+                    .frame(width: CGFloat(starts[i + 1] - starts[i]) * 0.9, height: 2)
+                }
+            }
+            VStack(spacing: 6) {
+                Text(x.chapterTitle.uppercased())
+                    .font(Type.label).tracking(2.2).opacity(0.55)
+                Text(x.chapterLine)
+                    .font(Type.display(22)).opacity(0.85)
+            }
+            .opacity(showTitle ? 1 : 0)
+            .blur(radius: showTitle ? 0 : 10)
+            .offset(y: showTitle ? 0 : -6)
+            .animation(.smooth(duration: 0.9), value: showTitle)
+            .id(x.chapter)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -223,14 +280,8 @@ private struct BottomLines: View {
             if resolving { return ("…", true) }
             if let result { return ("\(result.intent.displayName).", false) }
             return ("What do you need right now?", true)
-        case .calibrating:
-            return ("Breathe with the shape.", false)
-        case .breathing:
-            let t = state.elapsed - SessionTimeline.calibrateEnd
-            if t < 60 { return (state.breath.isInhaling ? "Breathe in" : "Breathe out", false) }
-            return ("", false)
-        case .closing:
-            return ("Let your breath find its own pace.", false)
+        case .calibrating, .breathing, .closing:
+            return (state.experience.cue, false)
         case .summary:
             return ("", false)
         }
@@ -246,6 +297,9 @@ private struct BottomLines: View {
         case .calibrating:
             return state.pulse.bpm == nil ? "Finding your pulse" : "Pulse found"
         case .breathing:
+            if state.experience.coherenceRewardShown && state.experience.coherence > 0.5 {
+                return "Your heart is following your breath"
+            }
             return state.tuner.statusText
         case .closing, .summary:
             return ""
@@ -257,7 +311,7 @@ private struct BottomLines: View {
         VStack(spacing: 12) {
             HStack(spacing: 2) {
                 Text(m.text)
-                    .font(Type.display(state.phase == .breathing ? 40 : 34))
+                    .font(Type.display(state.phase == .idle ? 34 : (Int(m.text) != nil ? 64 : 40)))
                     .tracking(-0.4)
                     .opacity(m.weak ? 0.42 : 0.92)
                     .scaleEffect(state.phase == .breathing ? 0.96 + 0.06 * state.breath.phase : 1)
@@ -265,8 +319,8 @@ private struct BottomLines: View {
                     .transition(.blurReplace.combined(with: .offset(y: 6)))
                 if state.phase == .idle && !draft.isEmpty { Caret() }
             }
-            .frame(height: 50)
-            .animation(state.phase == .breathing ? .smooth(duration: 1.0) : Motion.calm, value: m.text)
+            .frame(height: 76)
+            .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
 
             Text(secondary)
                 .font(Type.body)

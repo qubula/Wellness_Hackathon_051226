@@ -121,7 +121,7 @@ static float2 layout(int count, int i, float time) {
     float h1 = hash21(float2(float(i) * 12.9, float(i) * 7.7));
     float h2 = hash21(float2(float(i) * 3.1, float(i) * 11.3));
     float ang = 6.2831853 * h1;
-    float rad = 0.09 + 0.26 * h2;
+    float rad = 0.07 + 0.19 * h2;
     float2 base = float2(cos(ang), sin(ang)) * rad;
     float2 drift = float2(cos(time * (6.2831853 / 55.0) + h1 * 6.2831853),
                           sin(time * (6.2831853 / 68.0) + h2 * 6.2831853)) * 0.022;
@@ -145,7 +145,7 @@ struct Acc {
 // Light mode (inspo): flat form, deep colour at the centre fading to a light edge, with a
 // sprayed/stippled edge. Dark mode: luminous centre, darker rim, soft glow.
 static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, float time,
-                          float breath, float grain, float ripple, float mist, float lightness,
+                          float breath, float grain, float ripple, float mist, float lightness, float coherence,
                           float3 centreLight, float3 edgeLight, float3 centreDark, float3 edgeDark,
                           thread Acc& acc) {
     if (alpha < 0.004 || d > 0.5) return;
@@ -157,7 +157,8 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     float cover = 1.0 - smoothstep(-soft, soft * 0.6, d);
     float spray = hash21(pos * 0.73);
     float sprayed = smoothstep(spray - 0.18, spray + 0.18, cover);
-    cover = mix(cover, sprayed, 0.55 + 0.35 * grain);
+    // Coherence makes it beautiful: sprayed, grainy edge → smooth, luminous edge.
+    cover = mix(cover, sprayed, (0.55 + 0.35 * grain) * (1.0 - 0.85 * coherence));
 
     float r = 1.0 - depth;                                       // 0 centre … 1 edge
     float tLight = pow(r, 1.25);
@@ -182,7 +183,8 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      float countA, float countB, float countMorph,
                                      float rotation,
                                      half4 bgBase, half4 bgA, half4 bgB, half4 bgC,
-                                     float lightness, float grainAmount) {
+                                     float lightness, float grainAmount,
+                                     float coherence, float energy) {
     float minDim = min(size.x, size.y);
     float2 p = (pos - size * 0.5) / minDim;
 
@@ -235,7 +237,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
             float rs = baseR * layoutScale(nA);
             float2 q = rot2(p - c, -spin);
             float d = mix(sdShape(shapeA, q, rs), sdShape(shapeB, q, rs), morph);
-            shadeInstance(pos, q, d, rs, 1.0, time, breath, grain, ripple, mist, lightness,
+            shadeInstance(pos, q, d, rs, 1.0, time, breath, grain, ripple, mist, lightness, coherence,
                           centreLight, edgeLight, centreDark, edgeDark, acc);
         } else {
             if (wa > 0.004) {
@@ -243,24 +245,32 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                 float rs = baseR * layoutScale(nA) * mix(0.55, 1.0, wa);
                 float2 q = rot2(p - c, -spin);
                 shadeInstance(pos, q, sdShape(shapeA, q, rs), rs, wa, time, breath, grain, ripple, mist,
-                              lightness, centreLight, edgeLight, centreDark, edgeDark, acc);
+                              lightness, coherence, centreLight, edgeLight, centreDark, edgeDark, acc);
             }
             if (wb > 0.004) {
                 float2 c = layout(nB, i, time);
                 float rs = baseR * layoutScale(nB) * mix(0.55, 1.0, wb);
                 float2 q = rot2(p - c, -spin);
                 shadeInstance(pos, q, sdShape(shapeB, q, rs), rs, wb, time, breath, grain, ripple, mist,
-                              lightness, centreLight, edgeLight, centreDark, edgeDark, acc);
+                              lightness, coherence, centreLight, edgeLight, centreDark, edgeDark, acc);
             }
         }
     }
 
     // Halo: light mode = a faint tint of the form colour; dark mode = a real glow.
-    float haloAmt = min(acc.halo, 1.0) * (0.30 + 0.40 * breath) * mix(0.5, 1.0, intensity);
+    float haloAmt = min(acc.halo, 1.0) * (0.30 + 0.40 * breath + 0.45 * coherence) * mix(0.5, 1.0, intensity);
     float3 haloLight = fromOklab(mix(toOklab(bg), toOklab(edgeLight), 0.55));
     float3 withHalo = mix(bg + centreDark * haloAmt * 0.45, mix(bg, haloLight, haloAmt * 0.5), lightness);
 
     float formAlpha = acc.a * mix(0.55, 1.0, intensity);
+
+    // Heartbeat ring: appears with coherence, expands softly on each (smoothed) beat.
+    if (coherence > 0.05 && beat > 0.001) {
+        float ringR = baseR * (1.25 + 0.35 * (1.0 - beat));
+        float ring = exp(-pow((length(p) - ringR) / (0.010 + 0.01 * (1.0 - beat)), 2.0)) * beat * coherence;
+        float3 ringCol = mix(centreDark, centreLight, lightness);
+        withHalo = mix(withHalo, ringCol, clamp(ring * 0.55, 0.0, 1.0));
+    }
     float3 outc = mix(withHalo, acc.col / max(acc.a, 1e-4), formAlpha);
 
     // Film grain (static, luminance only) + dither.

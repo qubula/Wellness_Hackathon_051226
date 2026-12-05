@@ -36,6 +36,30 @@ public struct SphereForm: Sendable, Equatable {
     /// to: 0 single sphere, 1 single egg, 2 three rounded squares slowly orbiting,
     /// 3 a calm field of many small circles.
     /// TODO(intent agent): key this by SessionIntent + preset variation once Presets lands it.
+    /// Forms per intent (docs/experience.md §2); the 4 tuner variations stay within the
+    /// intent's character.
+    public static func forIntent(_ intent: SessionIntent, variation: Int) -> SphereForm {
+        let v = ((variation % 4) + 4) % 4
+        let table: [SphereForm]
+        switch intent {
+        case .calm: table = [.init(shape: .sphere, count: .one), .init(shape: .egg, count: .one),
+                             .init(shape: .sphere, count: .one), .init(shape: .egg, count: .one, rotation: 0.4)]
+        case .focus: table = [.init(shape: .capsule, count: .one), .init(shape: .roundedSquare, count: .one, rotation: 0.785),
+                              .init(shape: .capsule, count: .one, rotation: 1.5708), .init(shape: .triangle, count: .one)]
+        case .energize: table = [.init(shape: .sphere, count: .many), .init(shape: .triangle, count: .few),
+                                 .init(shape: .egg, count: .many), .init(shape: .sphere, count: .few)]
+        case .balance: table = [.init(shape: .egg, count: .one), .init(shape: .sphere, count: .one),
+                                .init(shape: .egg, count: .few), .init(shape: .egg, count: .one, rotation: 1.2)]
+        case .grounding: table = [.init(shape: .roundedSquare, count: .one), .init(shape: .roundedSquare, count: .few),
+                                  .init(shape: .egg, count: .one, rotation: 3.14159), .init(shape: .roundedSquare, count: .one, rotation: 0.3)]
+        case .contemplative: table = [.init(shape: .sphere, count: .many), .init(shape: .sphere, count: .one),
+                                      .init(shape: .egg, count: .many), .init(shape: .sphere, count: .many)]
+        case .joy: table = [.init(shape: .sphere, count: .few), .init(shape: .egg, count: .few),
+                            .init(shape: .triangle, count: .few), .init(shape: .sphere, count: .few)]
+        }
+        return table[v]
+    }
+
     public static func forPreset(id: Int) -> SphereForm {
         switch ((id % 4) + 4) % 4 {
         case 0: return SphereForm(shape: .sphere, count: .one)
