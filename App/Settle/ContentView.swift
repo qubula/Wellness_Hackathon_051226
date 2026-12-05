@@ -130,8 +130,8 @@ struct SceneView: View {
 
             if state.phase != .idle && state.phase != .summary {
                 ChapterOverlay(state: state)
-                    .padding(.top, 22)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 82).padding(.leading, 40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .transition(.opacity)
             }
 
@@ -174,10 +174,15 @@ enum Motion {
 
 // MARK: - Typography
 
+/// Swiss system (Kuba 15:40): one grotesk, two extremes. Very large display, very small labels,
+/// one body size. Flush left, generous margins, no ornaments.
 enum Type {
-    static func display(_ size: CGFloat = 34) -> Font { .system(size: size, weight: .regular, design: .serif) }
-    static let body = Font.system(size: 13.5, weight: .regular)
-    static let label = Font.system(size: 11, weight: .medium)
+    static let family = "Helvetica Neue"
+    static func display(_ size: CGFloat = 112) -> Font { .custom(family, size: size).weight(.medium) }
+    /// Tight tracking for display sizes (≈ −3.5 %).
+    static func tight(_ size: CGFloat) -> CGFloat { -0.035 * size }
+    static let body = Font.custom(family, size: 15)
+    static let label = Font.custom(family, size: 11).weight(.medium)
 }
 
 // MARK: - Top bar
@@ -187,13 +192,11 @@ private struct TopBar: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Settle")
-                .font(.system(size: 17, weight: .regular, design: .serif))
-                .opacity(0.7)
+            Text("SETTLE").font(Type.label).tracking(2.2).opacity(0.8)
             Spacer()
             PulseReadout(state: state)
         }
-        .padding(.leading, 52)   // clear the traffic lights
+        .padding(.top, 26)        // sit below the traffic lights, on the same left edge as everything else
     }
 }
 
@@ -205,26 +208,14 @@ private struct PulseReadout: View {
         let show = state.phase != .idle && state.phase != .summary && bpm != nil
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(bpm.map(String.init) ?? "")
-                .font(.system(size: 17, weight: .regular, design: .serif).monospacedDigit())
+                .font(Type.label.monospacedDigit()).tracking(1.2)
                 .contentTransition(.numericText())
-            Text("BPM").font(Type.label).tracking(1.2).opacity(0.55)
-            if state.experience.coherence > 0.02 {
-                HStack(spacing: 3) {
-                    ForEach(0..<5, id: \.self) { i in
-                        Capsule().frame(width: 3, height: 10)
-                            .opacity(state.experience.coherence * 5 > Double(i) + 0.5 ? 0.85 : 0.18)
-                    }
-                }
-                .padding(.leading, 8)
-                .help("Heart–breath coherence")
-                .animation(.smooth(duration: 0.6), value: Int(state.experience.coherence * 5))
-            }
+            Text("BPM").font(Type.label).tracking(2.2).opacity(0.55)
         }
         .opacity(show ? 0.8 : 0)
         .blur(radius: show ? 0 : 6)
         .animation(Motion.calm, value: show)
         .animation(.smooth(duration: 0.8), value: bpm)
-        .overlay(alignment: .topTrailing) { BodyChip(state: state).offset(y: 24) }
     }
 }
 
@@ -263,40 +254,29 @@ private struct ChapterOverlay: View {
     let state: SessionState
 
     var body: some View {
-        let x = state.experience
         let w = state.world
-        let showTitle = x.chapterElapsed < 3.8 && !x.chapterTitle.isEmpty
-        VStack(spacing: 16) {
-            // Three worlds: filled by your body, not by time.
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
                 ForEach(0..<3, id: \.self) { i in
                     let fill = w.index > i ? 1 : (w.index == i ? w.progress : 0)
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(.primary.opacity(0.16))
-                            Capsule().fill(.primary.opacity(0.75)).frame(width: g.size.width * fill)
+                            Rectangle().fill(.primary.opacity(0.18))
+                            Rectangle().fill(.primary.opacity(0.85)).frame(width: g.size.width * fill)
                         }
                     }
-                    .frame(width: 64, height: 3)
-                    .scaleEffect(y: w.index == i ? 1.4 : 1)
+                    .frame(width: 56, height: 2)
                     .animation(.smooth(duration: 0.5), value: fill)
-                    .animation(.spring(duration: 0.5, bounce: 0.3), value: w.index)
                 }
+            }
+            if !w.name.isEmpty && !w.finished {
+                Text("\(String(format: "%02d", min(w.index, 2) + 1)) — \(w.name.uppercased())")
+                    .font(Type.label).tracking(2.2).opacity(0.8)
+                    .id(w.index).transition(.opacity)
             }
             SignalIndicators(state: state)
-            VStack(spacing: 6) {
-                Text(x.chapterTitle)
-                    .font(Type.display(30)).tracking(-0.3).opacity(0.9)
-                if !x.chapterLine.isEmpty {
-                    Text(x.chapterLine).font(Type.body).opacity(0.6)
-                }
-            }
-            .opacity(showTitle ? 1 : 0)
-            .blur(radius: showTitle ? 0 : 12)
-            .scaleEffect(showTitle ? 1 : 0.96)
-            .animation(.smooth(duration: 0.9), value: showTitle)
-            .id(x.chapter)
         }
+        .animation(.smooth(duration: 0.6), value: w.index)
         .allowsHitTesting(false)
     }
 }
@@ -319,7 +299,7 @@ private struct SignalIndicators: View {
         let eyes: Double = (i == .focus || up)
             ? (1 - state.body.drowsiness) * eyesQ
             : (1 - min(max(state.eyes.opennessNorm ?? 1, 0), 1)) * eyesQ
-        HStack(spacing: 18) {
+        HStack(spacing: 16) {
             pill("Heart", heart, delta.map { String(format: "%@%d", $0 >= 0 ? "+" : "−", Int(abs($0).rounded())) })
             pill("Breath", breath, nil)
             pill("Eyes", eyes, nil)
@@ -330,12 +310,11 @@ private struct SignalIndicators: View {
     }
 
     private func pill(_ name: String, _ v: Double, _ detail: String?) -> some View {
-        HStack(spacing: 6) {
-            Circle().frame(width: 6, height: 6).opacity(0.2 + 0.8 * v)
-                .scaleEffect(1 + 0.4 * v)
-            Text(name.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(1.3).opacity(0.35 + 0.5 * v)
-            if let detail { Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).opacity(0.6) }
+        HStack(spacing: 5) {
+            Text(name.uppercased()).font(Type.label).tracking(2.2)
+            if let detail { Text(detail).font(Type.label.monospacedDigit()).tracking(1) }
         }
+        .opacity(0.3 + 0.65 * v)
     }
 }
 
@@ -356,6 +335,10 @@ private struct BottomLines: View {
             return ("", true)   // the typewriter shows example phrases
         case .calibrating, .breathing, .closing:
             // Always guide (Kuba 15:25): countdown / nudge / teaching cue win, else the step word.
+            if state.phase == .breathing, state.experience.chapterElapsed < 2.5, !state.world.name.isEmpty,
+               Int(state.experience.cue) == nil {
+                return (state.world.name, false)     // the new world arrives, very large
+            }
             let cue = state.experience.cue
             if !cue.isEmpty { return (cue, false) }
             switch state.experience.step {
@@ -391,11 +374,12 @@ private struct BottomLines: View {
 
     var body: some View {
         let m = main
-        VStack(spacing: 12) {
-            HStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
                 Text(m.text)
-                    .font(Type.display(state.phase == .idle ? 34 : (Int(m.text) != nil ? 64 : 40)))
-                    .tracking(-0.4)
+                    .font(Type.display(state.phase == .idle ? 72 : (Int(m.text) != nil ? 160 : 112)))
+                    .tracking(Type.tight(state.phase == .idle ? 72 : 112))
+                    .lineLimit(1).minimumScaleFactor(0.4)
                     .opacity(m.weak ? 0.42 : 0.92)
                     .scaleEffect(state.phase == .breathing ? 0.96 + 0.06 * state.breath.phase : 1)
                     .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
@@ -405,7 +389,7 @@ private struct BottomLines: View {
                     TypewriterHint().transition(.blurReplace)
                 }
             }
-            .frame(height: 76)
+            .frame(height: 150, alignment: .bottomLeading)
             .animation(state.phase == .idle ? Motion.calm : .smooth(duration: min(0.8, max(0.25, state.breath.inhaleSeconds * 0.25))), value: m.text)
 
             if state.phase == .breathing || state.phase == .calibrating || state.phase == .closing {
@@ -424,8 +408,8 @@ private struct BottomLines: View {
                 .frame(height: 18)
                 .animation(Motion.calm, value: secondary)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 760)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -436,10 +420,10 @@ private struct StepProgress: View {
     var body: some View {
         let p = min(max(state.experience.stepProgress, 0), 1)
         ZStack(alignment: .leading) {
-            Capsule().fill(.primary.opacity(0.15))
-            Capsule().fill(.primary.opacity(0.6)).frame(width: 120 * p)
+            Rectangle().fill(.primary.opacity(0.15))
+            Rectangle().fill(.primary.opacity(0.7)).frame(width: 220 * p)
         }
-        .frame(width: 120, height: 2)
+        .frame(width: 220, height: 2)
     }
 }
 
@@ -463,7 +447,7 @@ private struct FingersHint: View {
             }
             .frame(width: 46, height: 30)
             Text("Now rest two fingers lightly on the trackpad")
-                .font(.system(size: 16, weight: .medium))
+                .font(Type.body)
                 .opacity(0.85)
         }
         .padding(.top, 4)
@@ -480,7 +464,7 @@ private struct TypewriterHint: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
             HStack(spacing: 2) {
                 Text(Self.text(at: tl.date.timeIntervalSince(start)))
-                    .font(Type.display(34)).tracking(-0.4).opacity(0.42)
+                    .font(Type.display(72)).tracking(Type.tight(72)).opacity(0.35)
                 Caret()
             }
         }
@@ -560,8 +544,8 @@ private struct Pill: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label)
-                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+            Text(label.uppercased())
+                .font(Type.label).tracking(1.8)
                 .padding(.horizontal, 15)
                 .padding(.vertical, 8)
                 .opacity(selected ? 1 : 0.78)

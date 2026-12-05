@@ -144,28 +144,30 @@ struct StoryView: View {
                         .frame(height: 3)
                     }
                 }
-                .frame(maxWidth: 520)
-                .padding(.top, 28)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 54).padding(.horizontal, 40)
 
                 Spacer()
                 if cards.indices.contains(index) {
                     let c = cards[index]
-                    VStack(spacing: 18) {
-                        Text(c.kicker).font(.system(size: 12, weight: .semibold)).tracking(2.2).opacity(0.55)
-                        Text(c.big).font(.system(size: 64, weight: .regular, design: .serif)).tracking(-1)
-                            .multilineTextAlignment(.center).minimumScaleFactor(0.5).lineLimit(2)
-                        chart(c.chart).frame(width: 420, height: 90)
-                        Text(c.line).font(.system(size: 18, weight: .regular)).opacity(0.75)
-                            .multilineTextAlignment(.center).frame(maxWidth: 520)
+                    VStack(alignment: .leading, spacing: 22) {
+                        Text(c.kicker).font(Type.label).tracking(2.4).opacity(0.6)
+                        Text(c.big).font(Type.display(150)).tracking(Type.tight(150))
+                            .multilineTextAlignment(.leading).minimumScaleFactor(0.35).lineLimit(2)
+                        chart(c.chart).frame(width: 460, height: 90, alignment: .leading)
+                        Text(c.line).font(Type.body).opacity(0.75)
+                            .multilineTextAlignment(.leading).frame(maxWidth: 460, alignment: .leading)
                         if c.isLast {
                             Button("Done", action: onDone)
                                 .buttonStyle(.plain)
-                                .font(.system(size: 14, weight: .semibold))
-                                .padding(.horizontal, 22).padding(.vertical, 10)
+                                .font(Type.label).tracking(2)
+                                .padding(.horizontal, 22).padding(.vertical, 11)
                                 .background(.primary.opacity(0.1), in: Capsule())
                                 .padding(.top, 8)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 40)
                     .id(index)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 24)).combined(with: .scale(scale: 0.96)),
                                             removal: .opacity.combined(with: .offset(y: -16))))
@@ -203,13 +205,11 @@ struct StoryView: View {
         case .worlds(let names, let reached):
             HStack(spacing: 14) {
                 ForEach(names.indices, id: \.self) { i in
-                    VStack(spacing: 8) {
-                        Circle().frame(width: 14, height: 14).opacity(i <= reached ? 0.85 : 0.18)
-                        Text(names[i]).font(.system(size: 13, weight: .medium)).opacity(i <= reached ? 0.85 : 0.35)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Rectangle().frame(width: 40, height: 2).opacity(i <= reached ? 0.85 : 0.18)
+                        Text(names[i].uppercased()).font(Type.label).tracking(2).opacity(i <= reached ? 0.85 : 0.35)
                     }
-                    if i < names.count - 1 {
-                        Capsule().frame(width: 60, height: 2).opacity(i < reached ? 0.6 : 0.15).padding(.bottom, 22)
-                    }
+
                 }
             }
         }

@@ -53,7 +53,7 @@ struct SummaryView: View {
 
             VStack(spacing: 10) {
                 Text(headline)
-                    .font(.system(size: 32, weight: .regular, design: .serif))
+                    .font(Type.display(44))
                     .tracking(-0.4)
                     .opacity(0.92)
                     .multilineTextAlignment(.center)
@@ -85,7 +85,7 @@ struct SummaryView: View {
 
             VStack(spacing: 18) {
                 Text("Now step away. Take a 10-minute walk.")
-                    .font(.system(size: 20, weight: .regular, design: .serif))
+                    .font(Type.body)
                     .opacity(0.8)
                 Button("Done", action: onDone)
                     .buttonStyle(.plain)

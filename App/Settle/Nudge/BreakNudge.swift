@@ -113,9 +113,9 @@ private struct NudgeView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text("You've been going for \(minutes) min.")
-                    .font(.system(size: 15, weight: .regular, design: .serif))
-                Text("Take a 3-minute reset?")
-                    .font(.system(size: 12.5)).opacity(0.6)
+                    .font(Type.body.weight(.medium))
+                Text("TAKE A 2-MINUTE RESET?")
+                    .font(Type.label).tracking(1.6).opacity(0.6)
             }
             Spacer(minLength: 6)
             VStack(spacing: 6) {
