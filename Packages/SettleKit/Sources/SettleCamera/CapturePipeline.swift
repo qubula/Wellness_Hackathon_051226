@@ -84,8 +84,11 @@ final class CapturePipeline: NSObject {
         session.addOutput(output)
         session.commitConfiguration()
 
-        configureDevice(device) // S5: lock exposure / white balance / focus where possible
+        configureDevice(device)
         session.startRunning()
+        // DECISION (Claude Code): locking at startup froze the camera's first, near-black
+        // exposure, so Vision never found a face. Let auto-exposure settle for 3 s, then lock (S5).
+        queue.asyncAfter(deadline: .now() + 3) { [weak self] in self?.lockExposure(device) }
         self.session = session
         running = true
     }
@@ -103,23 +106,28 @@ final class CapturePipeline: NSObject {
             let frameDuration = CMTime(value: 1, timescale: 30)
             device.activeVideoMinFrameDuration = frameDuration
             device.activeVideoMaxFrameDuration = frameDuration
-            // S5: lock exposure where macOS allows. DECISION: exposureDuration/iso setters are
-            // unavailable on macOS, so prefer .locked; .custom (without setting values) freezes
-            // the current exposure as a fallback.
-            if device.isExposureModeSupported(.locked) {
-                device.exposureMode = .locked
-            } else if device.isExposureModeSupported(.custom) {
-                device.exposureMode = .custom
-            }
-            if device.isWhiteBalanceModeSupported(.locked) {
-                device.whiteBalanceMode = .locked
-            }
-            if device.isFocusModeSupported(.locked) {
-                device.focusMode = .locked
-            }
             // If .locked focus is not supported we leave the default (continuous) — graceful.
         } catch {
             print("CameraPulse: device configuration failed (\(error.localizedDescription)); continuing with defaults.")
+        }
+    }
+
+    private func lockExposure(_ device: AVCaptureDevice) {
+        guard (try? device.lockForConfiguration()) != nil else { return }
+        defer { device.unlockForConfiguration() }
+        // S5: lock exposure where macOS allows. DECISION: exposureDuration/iso setters are
+        // unavailable on macOS, so prefer .locked; .custom (without setting values) freezes
+        // the current exposure as a fallback.
+        if device.isExposureModeSupported(.locked) {
+            device.exposureMode = .locked
+        } else if device.isExposureModeSupported(.custom) {
+            device.exposureMode = .custom
+        }
+        if device.isWhiteBalanceModeSupported(.locked) {
+            device.whiteBalanceMode = .locked
+        }
+        if device.isFocusModeSupported(.locked) {
+            device.focusMode = .locked
         }
     }
 

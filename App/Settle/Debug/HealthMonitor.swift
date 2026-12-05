@@ -75,5 +75,32 @@ final class HealthMonitor: SessionModule {
         soundRunning = sound?.isRunning ?? false
         recording = state.phase != .idle && state.phase != .summary && !state.isReplay
         lastRecording = recorder?.lastWrittenURL?.lastPathComponent
+        writeStatus(state)
+    }
+
+    /// Status snapshot to ~/Library/Application Support/Settle/health.json every ~2 s, so
+    /// Claude Code can diagnose without screenshots.
+    @ObservationIgnored private var lastStatusWrite = 0.0
+    private func writeStatus(_ s: SessionState) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastStatusWrite > 2 else { return }
+        lastStatusWrite = now
+        let c = s.cameraPulse, p = s.pulse
+        let status: [String: Any] = [
+            "time": ISO8601DateFormatter().string(from: Date()), "phase": s.phase.rawValue, "elapsed": s.elapsed,
+            "cameraAuth": cameraAuth.rawValue, "cameraFPS": cameraFPS, "faceFound": faceFound,
+            "rgb": [lastRGB.r, lastRGB.g, lastRGB.b],
+            "cameraBPM": c.bpm ?? -1, "cameraSmoothed": c.smoothedBPM ?? -1, "cameraQuality": c.quality, "cameraBeats": c.beatTimes.count,
+            "fusedBPM": p.bpm ?? -1, "fusedSource": p.source.rawValue,
+            "trackpadListening": trackpadListening, "trackpadRate": trackpadRate, "fingers": s.touch.fingerCount,
+            "fingersDown": s.touch.fingersDown, "pressure": s.touch.pressure, "rawPressure": rawPressure,
+            "soundRunning": soundRunning, "tuner": "\(s.tuner.activePreset) \(s.tuner.status.rawValue)",
+            "taps": s.tapTimes.count, "debugVisible": s.debugVisible, "intent": s.intent.rawValue,
+        ]
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Settle")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let data = try? JSONSerialization.data(withJSONObject: status, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: dir.appendingPathComponent("health.json"))
+        }
     }
 }
