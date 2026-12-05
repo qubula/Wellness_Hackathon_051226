@@ -8,12 +8,7 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 ## Decisions needed
 
-- [ ] **Video tagline**: script uses "A 5-minute reset on the laptop you already own." OK, or pick another from NOTES.md?
-  - **→** 
-- [ ] **Video opening**: a short phone/webcam clip of you stressed at your desk, or a pure motion-graphics opening?
-  - **→** 
-- [ ] **Voice-over**: recorded by you, or text-to-speech?
-  - **→** 
+- (none open)
 
 ## Kuba's proposals
 
@@ -39,7 +34,8 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 - M2 check: open the test panel (⌥⌘D). Left: green/yellow/red check for every part. Right: camera bpm vs your taps (Space on each felt beat, C clears), with a match verdict and a 30 s heart-rate chart. Report what it shows and how the sound feels.
 - All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
-- Mistral now: M5 summary screen, README + docs, video script + storyboard + shot list.
+- Product first: no video, storyboard or repo polish until the product direction and build are settled (Kuba). The early drafts in `video/` and `README.md` are parked and will be rewritten later.
+- Done: M5 summary screen (session-long beat log, RSA-first before/after).
 - Waiting on Kuba: test-panel results, ticks on the intent/colour proposals, INSPO.md for the sphere look.
 
 ## Next (agreed)
