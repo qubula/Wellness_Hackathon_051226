@@ -25,6 +25,7 @@ final class AppModel {
     @ObservationIgnored let bodyEstimator = BodyStateEstimator()
     @ObservationIgnored let director = Director()
     @ObservationIgnored let worlds = WorldDirector()
+    @ObservationIgnored let breathInput = BreathInputTracker()
     @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
@@ -41,6 +42,8 @@ final class AppModel {
         controller = SessionController(state: state)
         // Order matters: sensors → fusion → tuner → recorder → outputs.
         controller.add(trackpad)
+        breathInput.attach(to: trackpad)
+        controller.add(breathInput)
         controller.add(camera)
         controller.add(fusion)
         controller.add(coherence)
