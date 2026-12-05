@@ -24,11 +24,11 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Experience redesign (Kuba: Energise not energising, monotonous). Spec in [docs/experience.md](docs/experience.md): each intent is its own program with its own tempo and breath pattern, a 5-chapter arc, live heart–breath coherence made visible, trackpad haptics.
-  - Breathing programs + chapters + cues: Mistral (programs agent).
-  - Sound per program + trackpad haptics: Mistral (sound agent).
-  - Visuals: chapter titles, progress line, countdown, coherence glow/ring, per-intent forms, vivid Energise: done, Claude Code.
-  - Live coherence meter + tuner: done, Mistral.
+- v3 (Kuba 13:20: too long, monotonous, AI-sounding text). Spec: [docs/experience.md §6](docs/experience.md).
+  - 3-minute sessions, breathing that evolves every cycle, almost no cue text: Mistral (programs agent).
+  - Tuner silent (no "trying a variation"), timelines and summaries for 3 min: Mistral (logic agent).
+  - Sound that evolves per goal: Mistral (sound agent).
+  - Visual story per goal (Relax gathers into one, Energise splits into many, Focus converges into a line, Balance two become one, Ground sinks to rest, Reflect noise → ring, Joy lifts), no chatter: done, Claude Code.
 
 ## To build
 
