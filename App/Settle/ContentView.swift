@@ -5,6 +5,7 @@ import SettleCore
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @FocusState private var focused: Bool
+    @FocusState private var intentFieldFocused: Bool
 
     var body: some View {
         let state = model.state
@@ -12,6 +13,15 @@ struct ContentView: View {
             Color.black.ignoresSafeArea()
 
             SphereView(state: state)
+
+            // Intent picker: idle screen, top area. Hidden once the session starts.
+            VStack {
+                if state.phase == .idle {
+                    IntentPicker(fieldFocused: $intentFieldFocused)
+                        .transition(.opacity)
+                }
+                Spacer()
+            }
 
             VStack(spacing: 14) {
                 Spacer()
@@ -45,7 +55,9 @@ struct ContentView: View {
         .focusEffectDisabled()
         .onAppear { focused = true }
         .onKeyPress(.space) {
-            guard state.debugVisible else { return .ignored }
+            // DECISION: ignore Space while the intent text field is focused, so typing a space
+            // never triggers the tap-along beat shortcut.
+            guard state.debugVisible, !intentFieldFocused else { return .ignored }
             model.tapBeat()
             return .handled
         }
@@ -54,6 +66,15 @@ struct ContentView: View {
             model.clearTaps()
             return .handled
         }
+        // Shape/count preview (test panel only): 1–5 force a shape, 6/7/8 force one/few/many.
+        .onKeyPress("1") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(shape: .sphere); return .handled }
+        .onKeyPress("2") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(shape: .egg); return .handled }
+        .onKeyPress("3") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(shape: .roundedSquare); return .handled }
+        .onKeyPress("4") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(shape: .triangle); return .handled }
+        .onKeyPress("5") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(shape: .capsule); return .handled }
+        .onKeyPress("6") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(count: .one); return .handled }
+        .onKeyPress("7") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(count: .few); return .handled }
+        .onKeyPress("8") { guard state.debugVisible else { return .ignored }; SphereFormPreview.shared.force(count: .many); return .handled }
     }
 }
 

@@ -12,6 +12,7 @@ struct SphereView: View {
             TimelineView(.animation) { timeline in
                 let t = timeline.date.timeIntervalSince(startDate)
                 let look = SphereLook(state: state)
+                let forms = Self.formUniforms(state: state)
                 Rectangle()
                     .fill(.black)
                     .colorEffect(ShaderLibrary.settleSphere(
@@ -24,7 +25,14 @@ struct SphereView: View {
                         .float(Float(look.ripple)),
                         .float(Float(look.mist)),
                         .float(Float(Self.intensity(state))),
-                        .float(Float(Self.heartbeat(state: state, t: t)))
+                        .float(Float(Self.heartbeat(state: state, t: t))),
+                        .float(forms.shapeA),
+                        .float(forms.shapeB),
+                        .float(forms.shapeMorph),
+                        .float(forms.countA),
+                        .float(forms.countB),
+                        .float(forms.countMorph),
+                        .float(forms.rotation)
                     ))
             }
         }
@@ -42,6 +50,41 @@ struct SphereView: View {
         case .breathing: return 0.72 + 0.28 * smoothstep(SessionTimeline.calibrateEnd, SessionTimeline.calibrateEnd + 6, e)
         case .closing: return 1 - (1 - rest) * smoothstep(SessionTimeline.breatheEnd, SessionTimeline.closeEnd, e)
         }
+    }
+
+    /// Form A/B + morphs for the shader: the tuner's preset crossfade (~8 s blend) plus the
+    /// hidden test-panel override (keys 1–8, ~3 s morph via SphereFormPreview).
+    @MainActor
+    static func formUniforms(state: SessionState) -> (
+        shapeA: Float, shapeB: Float, shapeMorph: Float,
+        countA: Float, countB: Float, countMorph: Float,
+        rotation: Float
+    ) {
+        let active = SphereForm.forPreset(id: state.tuner.activePreset)
+        let blend = min(max(state.tuner.blend, 0), 1)
+        let prev = state.tuner.previousPreset.map { SphereForm.forPreset(id: $0) }
+        let from = (prev != nil && blend < 1) ? prev! : active
+
+        var shapeA = Float(from.shape.rawValue)
+        var shapeB = Float(active.shape.rawValue)
+        var shapeMorph = Float(blend)
+        var countA = Float(from.count.rawValue)
+        var countB = Float(active.count.rawValue)
+        var countMorph = Float(blend)
+        let rotation = Float(from.rotation + (active.rotation - from.rotation) * blend)
+
+        let pv = SphereFormPreview.shared
+        if let fs = pv.forcedShape {
+            shapeA = Float((pv.shapeMorphFrom ?? active.shape).rawValue)
+            shapeB = Float(fs.rawValue)
+            shapeMorph = Float(pv.shapeProgress)
+        }
+        if let fc = pv.forcedCount {
+            countA = Float((pv.countMorphFrom ?? active.count).rawValue)
+            countB = Float(fc.rawValue)
+            countMorph = Float(pv.countProgress)
+        }
+        return (shapeA, shapeB, shapeMorph, countA, countB, countMorph, rotation)
     }
 
     /// S3: soft heartbeat from smoothed BPM, never from individual beats. 0…1, small effect in shader.
