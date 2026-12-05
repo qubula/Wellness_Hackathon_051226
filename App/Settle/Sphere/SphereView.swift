@@ -14,7 +14,10 @@ struct SphereView: View {
                 // Visual time runs faster for energetic programs (integrated, so speed changes never jump).
                 let t = clock.advance(to: timeline.date, speed: (0.6 + 2.6 * state.experience.visualEnergy * max(state.experience.intensity, 0.4)) * Biofeedback(state: state).tempo)
                 let bio = Biofeedback(state: state)
-                let journey = Journey.params(state.intent, phase: state.phase, elapsed: state.elapsed)
+                let journey = Journey.params(state)
+                // Your finger-breath drives the picture instantly when you're using it (pivot C).
+                let input = state.breathInput
+                let breathVis = input.active ? 0.35 * state.breath.phase + 0.65 * input.level : state.breath.phase
                 let theme = ThemeAnimator.shared.current(at: timeline.date).mixed(Theme.goal(state.intent), bio.goalMix)
                 let look = SphereLook(state: state, theme: theme, lightness: ThemeAnimator.shared.lightness(at: timeline.date))
                 let forms = Self.formUniforms(state: state, date: timeline.date)
@@ -24,7 +27,7 @@ struct SphereView: View {
                     .colorEffect(ShaderLibrary.settleSphere(
                         .float2(geo.size),
                         .float(Float(t)),
-                        .float(Float(state.breath.phase)),
+                        .float(Float(breathVis)),
                         .color(look.core),
                         .color(look.rim),
                         .float(Float(look.grain)),
@@ -59,7 +62,10 @@ struct SphereView: View {
                         .float(Float(journey.ripple)),
                         .float(Float(journey.tunnel)),
                         .float(Float(huePhase.advance(to: timeline.date, speed: journey.hueSpeed))),
-                        .float(Float(journey.breathAmp))
+                        .float(Float(journey.breathAmp)),
+                        .float(Float(journey.aurora)),
+                        .float(Float(journey.stars)),
+                        .float(Float(journey.rays))
                     ))
             }
         }
@@ -91,7 +97,7 @@ struct SphereView: View {
         if state.phase == .idle || state.phase == .summary {
             f = rest
         } else {
-            let p = min(max(state.elapsed / SessionTimeline.closeEnd, 0), 1)
+            let p = state.phase == .closing ? 1 : min(max(state.experience.progress, 0), 1)
             let live = Evolution.frame(state.intent, p: p, breath: state.breath.phase)
             let x = min(max(state.elapsed / 5, 0), 1)
             f = x < 1 ? Evolution.blend(rest, live, Float(x * x * (3 - 2 * x))) : live

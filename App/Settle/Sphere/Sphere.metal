@@ -12,15 +12,20 @@ static float hash21(float2 p) {
     return fract(p.x * p.y);
 }
 
+// Gradient (Perlin-style) noise with a quintic fade: smooth, no axis-aligned grid artefacts.
+static float2 grad2(float2 p) {
+    float h = hash21(p) * 6.2831853;
+    return float2(cos(h), sin(h));
+}
 static float vnoise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
-    float2 u = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i);
-    float b = hash21(i + float2(1, 0));
-    float c = hash21(i + float2(0, 1));
-    float d = hash21(i + float2(1, 1));
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    float a = dot(grad2(i), f);
+    float b = dot(grad2(i + float2(1, 0)), f - float2(1, 0));
+    float c = dot(grad2(i + float2(0, 1)), f - float2(0, 1));
+    float d = dot(grad2(i + float2(1, 1)), f - float2(1, 1));
+    return 0.5 + 0.75 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 static float fbm(float2 p) {
@@ -28,7 +33,7 @@ static float fbm(float2 p) {
     float a = 0.5;
     for (int i = 0; i < 4; i++) {
         v += a * vnoise(p);
-        p = p * 2.03 + float2(17.1, 9.2);
+        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + float2(17.1, 9.2);   // rotate octaves
         a *= 0.5;
     }
     return v;
@@ -165,7 +170,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     float spray = hash21(pos * 0.73);
     float sprayed = smoothstep(spray - 0.18, spray + 0.18, cover) * smoothstep(0.0, 0.10, cover);
     // Coherence makes it beautiful: sprayed, grainy edge → smooth, luminous edge.
-    cover = mix(cover, sprayed, (0.55 + 0.35 * grain) * (1.0 - 0.85 * coherence));
+    cover = mix(cover, sprayed, (0.25 + 0.25 * grain) * (1.0 - 0.85 * coherence));
 
     float r = 1.0 - depth;                                       // 0 centre … 1 edge
     float tLight = pow(r, 1.25);
@@ -195,9 +200,11 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      float spread, float yOffset, float order,
                                      float squeeze, float bgLift, float screenPulse,
                                      float psy, float warp, float kaleido, float breathRipple,
-                                     float tunnel, float huePhase, float breathAmp) {
+                                     float tunnel, float huePhase, float breathAmp,
+                                     float aurora, float stars, float rays) {
     float minDim = min(size.x, size.y);
     float2 p0 = (pos - size * 0.5) / minDim;
+    p0 *= 1.0 - 0.012 * beat * screenPulse;                         // heartbeat thump: whole screen
     float2 p = p0 - float2(0.0, yOffset);
 
     // ---- background: OKLab blob field, slow drift (periods 40–90 s) ----
@@ -228,7 +235,8 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
         if (tunnel > 0.01) {
             float sq = pow(pow(abs(q.x), 4.0) + pow(abs(q.y), 4.0), 0.25);
             float lz = log(max(sq, 1e-3));
-            q = mix(q, float2(lz * 0.6 - time * 0.08, atan2(q.y, q.x) * 0.3), tunnel);
+            float2 dir = q / max(length(q), 1e-4);                       // continuous angle (no atan seam)
+            q = mix(q, float2(lz * 0.6 - time * 0.08 + 0.35 * dir.x, 0.35 * dir.y), tunnel);
         }
         // Domain warp (flowing, liquid).
         float2 q1 = q + warp * 0.45 * float2(fbm(q * 1.4 + float2(0.0, time * 0.05)),
@@ -245,6 +253,36 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
         // Breath ripples: bands travel outward on the in-breath, inward on the out-breath.
         float bands = sin(r0 * 22.0 - breath * 12.566);
         pl.x += breathRipple * 0.07 * bands * smoothstep(0.02, 0.25, r0);
+        // Aurora: soft curtains of light flowing across the upper screen.
+        if (aurora > 0.01) {
+            float flow = fbm(float2(p0.x * 1.3 + time * 0.03, p0.y * 0.4 - time * 0.02));
+            float curtain = sin(p0.x * 5.0 + flow * 7.0 + time * 0.25);
+            float band = smoothstep(0.35, 1.0, curtain) * exp(-pow((p0.y + 0.12 - 0.10 * flow) * 3.2, 2.0));
+            pl = mix(pl, c2 + float3(0.10, 0.0, 0.0), clamp(band * aurora * 0.85, 0.0, 1.0));
+        }
+        // Stars: a slow parallax star field (gentle twinkle < 1 Hz, never flashing).
+        if (stars > 0.01) {
+            float st = 0.0;
+            for (int L = 0; L < 2; L++) {
+                float sc = 42.0 + 30.0 * float(L);
+                float2 sp = p0 * sc + float2(time * (0.12 + 0.1 * float(L)), 0.0);
+                float2 cell = floor(sp);
+                float h = hash21(cell + 3.1 * float(L));
+                float2 off = float2(hash21(cell + 7.7), hash21(cell + 1.3)) - 0.5;
+                float dd = length(fract(sp) - 0.5 - 0.6 * off);
+                float tw = 0.75 + 0.25 * sin(time * 0.7 + h * 40.0);
+                st += step(0.93, h) * smoothstep(0.11, 0.0, dd) * tw;
+            }
+            pl.x += stars * 0.35 * st;
+        }
+        // Rays: light converging on the centre (continuous: integer-k cosine, no seam).
+        if (rays > 0.01) {
+            float2 dirR = p0 / max(r0, 1e-4);
+            float ang = dirR.x;   // cos θ
+            float c6 = cos(6.0 * acos(clamp(ang, -1.0, 1.0)));          // cos(6θ), symmetric → continuous
+            float ray = pow(0.5 + 0.5 * c6, 6.0) * smoothstep(0.95, 0.05, r0);
+            pl.x += rays * 0.10 * ray * (0.6 + 0.4 * breath);
+        }
         // Chroma boost: more saturated as the journey deepens.
         pl.yz *= 1.0 + 0.25 * psy;
         lab = mix(lab, pl, psy);
@@ -253,7 +291,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     // faint heartbeat at the edges (interoception). Low amplitude, ≤ 2 Hz: no flicker.
     float edge = smoothstep(0.25, 0.85, length(p0 * float2(1.0, 1.25)));
     lab.x += (0.035 + 0.07 * breathAmp) * (breath - 0.5) * (1.0 - 0.3 * edge);
-    lab.x += (0.030 + 0.04 * psy) * beat * screenPulse * edge;
+    lab.x += (0.020 + 0.03 * psy) * beat * screenPulse * (0.4 + 0.6 * edge);
     lab.x += bgLift;
     float3 bg = fromOklab(lab);
 
@@ -335,6 +373,6 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     // Film grain (static, luminance only) + dither.
     float g = hash21(pos) - 0.5;
     float g2 = hash21(pos * 1.37 + 11.0) - 0.5;
-    outc += (g * 0.75 + g2 * 0.25) * (0.035 + 0.075 * grainAmount);
+    outc += (g * 0.75 + g2 * 0.25) * (0.006 + 0.014 * grainAmount);   // fine film grain + dither
     return half4(half3(clamp(outc, 0.0, 1.0)), 1.0h);
 }

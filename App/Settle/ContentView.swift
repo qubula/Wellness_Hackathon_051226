@@ -257,35 +257,38 @@ private struct BodyChip: View {
 
 private struct ChapterOverlay: View {
     let state: SessionState
-    private let starts: [Double] = [0, 20, 55, 100, 145, 180]
 
     var body: some View {
-        let e = state.elapsed
         let x = state.experience
+        let w = state.world
         let showTitle = x.chapterElapsed < 3.8 && !x.chapterTitle.isEmpty
-        VStack(spacing: 18) {
-            HStack(spacing: 4) {
-                ForEach(0..<5, id: \.self) { i in
-                    let p = min(max((e - starts[i]) / (starts[i + 1] - starts[i]), 0), 1)
+        VStack(spacing: 16) {
+            // Three worlds: filled by your body, not by time.
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { i in
+                    let fill = w.index > i ? 1 : (w.index == i ? w.progress : 0)
                     GeometryReader { g in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(.primary.opacity(0.14))
-                            Capsule().fill(.primary.opacity(0.6)).frame(width: g.size.width * p)
+                            Capsule().fill(.primary.opacity(0.16))
+                            Capsule().fill(.primary.opacity(0.75)).frame(width: g.size.width * fill)
                         }
                     }
-                    .frame(width: CGFloat(starts[i + 1] - starts[i]) * 1.4, height: 2)
+                    .frame(width: 64, height: 3)
+                    .scaleEffect(y: w.index == i ? 1.4 : 1)
+                    .animation(.smooth(duration: 0.5), value: fill)
+                    .animation(.spring(duration: 0.5, bounce: 0.3), value: w.index)
                 }
             }
             VStack(spacing: 6) {
-                Text(x.chapterTitle.uppercased())
-                    .font(Type.label).tracking(2.2).opacity(0.55)
+                Text(x.chapterTitle)
+                    .font(Type.display(30)).tracking(-0.3).opacity(0.9)
                 if !x.chapterLine.isEmpty {
-                    Text(x.chapterLine).font(Type.display(22)).opacity(0.85)
+                    Text(x.chapterLine).font(Type.body).opacity(0.6)
                 }
             }
             .opacity(showTitle ? 1 : 0)
-            .blur(radius: showTitle ? 0 : 10)
-            .offset(y: showTitle ? 0 : -6)
+            .blur(radius: showTitle ? 0 : 12)
+            .scaleEffect(showTitle ? 1 : 0.96)
             .animation(.smooth(duration: 0.9), value: showTitle)
             .id(x.chapter)
         }
@@ -391,7 +394,7 @@ private struct FingersHint: View {
                 }
             }
             .frame(width: 46, height: 30)
-            Text("Now rest two fingers lightly on the trackpad")
+            Text("Rest two fingers lightly. Press gently as you breathe in")
                 .font(.system(size: 16, weight: .medium))
                 .opacity(0.85)
         }

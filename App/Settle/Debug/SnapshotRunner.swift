@@ -34,7 +34,8 @@ enum SnapshotRunner {
         },
         Case(name: "08b-energize-power", intent: .energize) { s in
             s.phase = .breathing; s.elapsed = 100; s.breath = BreathState(phase: 0.7)
-            s.experience.chapter = 2; s.experience.chapterTitle = "Deepen"; s.experience.chapterLine = ""
+            s.experience.chapter = 2; s.experience.chapterTitle = "Fire"; s.experience.chapterLine = ""
+            s.world.index = 1; s.world.progress = 0.3
             s.experience.chapterElapsed = 30; s.experience.cue = "12"; s.experience.visualEnergy = 1; s.experience.intensity = 1
             s.pulse = PulseReading(bpm: 92, smoothedBPM: 92, quality: 0.8, source: .camera)
         },
@@ -42,20 +43,31 @@ enum SnapshotRunner {
             s.phase = .breathing; s.elapsed = 30; s.breath = BreathState(phase: 0.9, isInhaling: true)
             s.pulse = PulseReading(bpm: 71, smoothedBPM: 71, quality: 0.8, source: .camera)
             s.tuner.statusText = "trying a variation…"; s.tuner.status = .trying
-            s.experience.chapter = 1; s.experience.chapterTitle = "Find the rhythm"; s.experience.chapterLine = "Follow the shape."
+            s.experience.chapter = 1; s.experience.chapterTitle = "Tide"; s.experience.chapterLine = ""
+            s.world.index = 0; s.world.progress = 0.4
             s.experience.chapterElapsed = 2; s.experience.cue = "Breathe in"; s.experience.coherence = 0.3
         },
         Case(name: "10-breathing-contemplative", intent: .contemplative) { s in
             s.phase = .breathing; s.elapsed = 120; s.breath = BreathState(phase: 0.3, isInhaling: false)
             s.pulse = PulseReading(bpm: 66, smoothedBPM: 66, quality: 0.8, source: .camera)
             s.tuner.statusText = "keeping this, you're settling."; s.tuner.status = .keeping
-            s.experience.chapter = 3; s.experience.chapterTitle = "Peak"; s.experience.chapterLine = "Notice your heartbeat."
+            s.experience.chapter = 3; s.experience.chapterTitle = "Stars"; s.experience.chapterLine = ""
+            s.world.index = 2; s.world.progress = 0.6
             s.experience.chapterElapsed = 20; s.experience.cue = ""; s.experience.coherence = 0.85
             s.body.label = .settling; s.body.confidence = 0.8
             s.experience.coherenceRewardShown = true
         },
-        Case(name: "10b-relax-gathering", intent: .calm) { s in
+        Case(name: "10b-relax-aurora", intent: .calm) { s in
             s.phase = .breathing; s.elapsed = 45; s.breath = BreathState(phase: 0.5)
+            s.world.index = 1; s.world.progress = 0.5; s.experience.progress = 0.5
+        },
+        Case(name: "10e-focus-tunnel", intent: .focus) { s in
+            s.phase = .breathing; s.elapsed = 50; s.breath = BreathState(phase: 0.5)
+            s.world.index = 1; s.world.progress = 0.5; s.experience.progress = 0.5
+        },
+        Case(name: "10f-energize-sun", intent: .energize) { s in
+            s.phase = .breathing; s.elapsed = 90; s.breath = BreathState(phase: 0.8)
+            s.world.index = 2; s.world.progress = 0.5; s.experience.progress = 0.83
         },
         Case(name: "10c-balance-meeting", intent: .balance) { s in
             s.phase = .breathing; s.elapsed = 50; s.breath = BreathState(phase: 0.5)
