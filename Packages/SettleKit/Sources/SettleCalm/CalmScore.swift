@@ -127,8 +127,9 @@ public enum CalmScore {
 
     // MARK: - Session summary (before/after, C6)
 
-    /// Before/after numbers for the closing screen: start values from the first ~60 s of
-    /// breathing, end values from the last ~60 s before breathing ends. Also fills the experience
+    /// Before/after numbers for the closing screen: start values from the first ~40 s of
+    /// breathing, end values from the last ~40 s before breathing ends (v3: 3-minute session,
+    /// windows derived from SessionTimeline). Also fills the experience
     /// fields: `breathsTaken` (defaults to breath cycles elapsed in the breathing window),
     /// `peakBPM` (max instantaneous HR while breathing) and `measuredRSA`.
     public static func sessionSummary(beatTimes: [TimeInterval],
@@ -141,7 +142,7 @@ public enum CalmScore {
                                       measuredRSA: Bool = true,
                                       tensionBefore: Int? = nil,
                                       tensionAfter: Int? = nil) -> SessionSummary {
-        let window: TimeInterval = 60
+        let window: TimeInterval = 40
         let s0 = breathingStart, s1 = breathingStart + window
         let e0 = breathingEnd - window, e1 = breathingEnd
         let breathingSamples = instantaneousHR(beatTimes: beatTimes, from: s0, to: e1)

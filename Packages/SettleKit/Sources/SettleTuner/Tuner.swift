@@ -2,27 +2,28 @@ import Foundation
 import SettleCore
 import SettleCalm
 
-/// Tuner (C1 + C2): during breathing (elapsed 30–270 s) runs 4 trials of ~50 s each, starting at
-/// elapsed 30 s, first ~10 s of each trial ignored for scoring. Trial order is shuffled per session
-/// but starts with the best-known preset when history exists. After the 4th trial (elapsed 230 s)
-/// it keeps the best-scoring preset for the remainder and through closing. Switches crossfade over
-/// ~8 s (`previousPreset` + `blend` 0→1). Per-preset mean score + count persist in UserDefaults
-/// (prefix "settle.tuner.") with priors so the first session works. Writes `state.tuner` only.
-/// Plan + scoring rules: docs/tuner.md.
+/// Tuner (C1 + C2, v3 3-minute session): during breathing (elapsed 20–160 s) runs 3 trials of
+/// ~35 s each, starting at elapsed 20 s, first ~8 s of each trial ignored for scoring. Trial order
+/// is shuffled per session but starts with the best-known preset when history exists. After the
+/// 3rd trial (elapsed 125 s) it keeps the best-scoring preset for the remainder and through
+/// closing. Switches crossfade over ~6 s (`previousPreset` + `blend` 0→1). Per-preset mean score +
+/// count persist in UserDefaults (prefix "settle.tuner.") with priors so the first session works.
+/// Writes `state.tuner` only; `statusText` is always "" (v3: no user-facing tuner text) — the
+/// `status` enum still updates for the debug panel. Plan + scoring rules: docs/tuner.md.
 @MainActor
 public final class Tuner: SessionModule {
-    // MARK: Plan (C1)
+    // MARK: Plan (C1, v3: 3-minute session, 20/160/180 s timeline)
 
-    public static let trialCount = 4
-    /// Each trial lasts ~50 s; the first ~10 s are ignored for scoring.
-    public static let trialDuration: TimeInterval = 50
-    public static let trialSkip: TimeInterval = 10
-    /// Breathing starts at elapsed 30 s (SessionTimeline.calibrateEnd).
+    public static let trialCount = 3
+    /// Each trial lasts ~35 s; the first ~8 s are ignored for scoring.
+    public static let trialDuration: TimeInterval = 35
+    public static let trialSkip: TimeInterval = 8
+    /// Breathing starts at elapsed 20 s (SessionTimeline.calibrateEnd).
     public static let breathingStart: TimeInterval = SessionTimeline.calibrateEnd
-    /// Trials occupy [30, 230); from 230 s the best preset is kept through closing.
+    /// Trials occupy [20, 125); from 125 s the best preset is kept through closing (180 s).
     public static let settleElapsed: TimeInterval = breathingStart + Double(trialCount) * trialDuration
     /// Crossfade length on every preset switch.
-    public static let crossfadeSeconds: TimeInterval = 8
+    public static let crossfadeSeconds: TimeInterval = 6
 
     // MARK: Scoring gates
 
@@ -39,8 +40,8 @@ public final class Tuner: SessionModule {
     /// Pseudo-count of the prior.
     static let priorCount: Int = 2
 
-    // MARK: Status texts (UI fades these; they change rarely)
-
+    // MARK: Status texts (v3, Kuba: no user-facing tuner chatter — statusText is ALWAYS "").
+    // The constants stay for the debug panel / tests; the status enum is still driven.
     public static let tryingText = "trying a variation…"
     public static let keepingSettlingText = "keeping this, you're settling."
     public static let keepingPlainText = "keeping this one"
@@ -149,7 +150,8 @@ public final class Tuner: SessionModule {
         let preset = order[index]
         switchTo(preset: preset, state: state)
         if state.tuner.status != .trying { state.tuner.status = .trying }
-        if state.tuner.statusText != Self.tryingText { state.tuner.statusText = Self.tryingText }
+        // v3: statusText stays "" — no user-facing tuner text.
+        if state.tuner.statusText != "" { state.tuner.statusText = "" }
     }
 
     private func scoreTrial(index: Int, state: SessionState) {
@@ -188,6 +190,7 @@ public final class Tuner: SessionModule {
     /// After the last trial: keep the best-scoring preset for the rest of the session.
     private func settle(state: SessionState) {
         settled = true
+        // Honest settle: keep the best-scoring preset (or the current one if nothing scored).
         let scored = trialScores.filter { !$0.value.isNaN }
         let best: Int
         if let b = scored.max(by: { $0.value < $1.value }) {
@@ -195,23 +198,11 @@ public final class Tuner: SessionModule {
         } else {
             best = state.tuner.activePreset // nothing scored: keep what is playing
         }
-        // Honest text: "you're settling" only if the winner actually beat the first trial's score.
-        let firstPreset = order.first ?? state.tuner.activePreset
-        let firstScore = trialScores[firstPreset] ?? .nan
-        let bestScore = trialScores[best] ?? .nan
-        let improved = !bestScore.isNaN && !firstScore.isNaN && bestScore > firstScore
-        // DECISION: Energise doesn't measure RSA, so there is nothing to keep — no "keeping this…"
-        // claim; the status line goes quiet (or stays "trying a variation…" during trials).
-        let measuresRSA = state.intent != .energize
-        let text: String
-        if !measuresRSA {
-            text = ""
-        } else {
-            text = improved ? Self.keepingSettlingText : Self.keepingPlainText
-        }
+        // v3 (Kuba): statusText is ALWAYS "" — "trying a variation" reads like an internal AI
+        // message. The status enum (.trying/.keeping) still updates for the debug panel.
         switchTo(preset: best, state: state)
         if state.tuner.status != .keeping { state.tuner.status = .keeping }
-        if state.tuner.statusText != text { state.tuner.statusText = text }
+        if state.tuner.statusText != "" { state.tuner.statusText = "" }
     }
 
     // MARK: - Preset switching (C1 crossfade)

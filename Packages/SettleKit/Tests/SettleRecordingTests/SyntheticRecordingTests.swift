@@ -35,11 +35,11 @@ final class SyntheticRecordingTests: XCTestCase {
         XCTAssertEqual(rec.cameraSamples.count, 1800)
         XCTAssertEqual(rec.trackpadSamples.count, 1800)
         XCTAssertEqual(rec.timeline.count, 600)
-        XCTAssertEqual(rec.presetOrder, [0, 1, 2, 3])
+        XCTAssertEqual(rec.presetOrder, [0, 1, 2])
         XCTAssertEqual(rec.summary?.duration, 60)
         // Phases follow the session timeline; touch goes down at ~1 s; tuner is trying.
         XCTAssertEqual(rec.timeline.first?.phase, .calibrating)
-        XCTAssertEqual(rec.timeline.first(where: { $0.t >= 30 })?.phase, .breathing)
+        XCTAssertEqual(rec.timeline.first(where: { $0.t >= SessionTimeline.calibrateEnd })?.phase, .breathing)
         XCTAssertEqual(rec.timeline.first(where: { $0.t >= 45 })?.tuner.status, .trying)
         XCTAssertFalse(rec.timeline.first(where: { $0.t < 1 })?.touch.fingersDown ?? true)
         XCTAssertTrue(rec.timeline.first(where: { $0.t >= 2 })?.touch.fingersDown ?? false)
@@ -54,7 +54,7 @@ final class SyntheticRecordingTests: XCTestCase {
     /// Writes the 5-minute demo artifact the video team uses until real sessions exist, and
     /// verifies a ReplayPlayer can recover the BPM from that exact file.
     func testWriteSyntheticSessionToToolsOutAndReplayIt() throws {
-        let rec = SyntheticRecording.make(duration: 300)
+        let rec = SyntheticRecording.make(duration: SessionTimeline.closeEnd)
 
         // tools/out/synthetic-session.json, located from this test file's path.
         let here = URL(fileURLWithPath: #filePath)
@@ -72,8 +72,8 @@ final class SyntheticRecordingTests: XCTestCase {
         // The written file round-trips and replays through the player within 3 bpm.
         let back = try RecordingStore.decode(try Data(contentsOf: outURL))
         XCTAssertEqual(back, rec)
-        XCTAssertEqual(back.cameraSamples.count, 9000)
-        XCTAssertEqual(back.timeline.first(where: { $0.t >= 230 })?.tuner.status, .keeping)
+        XCTAssertEqual(back.cameraSamples.count, 5400)
+        XCTAssertEqual(back.timeline.first(where: { $0.t >= SessionTimeline.calibrateEnd + 105 })?.tuner.status, .keeping)
 
         let state = SessionState()
         let live = LiveClock()
@@ -90,13 +90,13 @@ final class SyntheticRecordingTests: XCTestCase {
             player.tick(state: state)
             // bpm vs truth at the processor's effective time (same comparison as the camera tests).
             if let bpm = state.cameraPulse.bpm, let eff = player.lastEffectiveTime, eff >= 15 {
-                let e = abs(bpm - SyntheticRecording.trueHR(eff, duration: 300))
+                let e = abs(bpm - SyntheticRecording.trueHR(eff, duration: SessionTimeline.closeEnd))
                 maxErr = max(maxErr, e)
                 sumErr += e
                 nErr += 1
             }
         }
-        XCTAssertTrue(player.isActive) // 300 s recording, we only replayed 120 s
+        XCTAssertTrue(player.isActive) // 180 s recording, we only replayed 120 s
         let meanErr = sumErr / Double(max(nErr, 1))
         // DECISION: mean < 1.5 bpm is the strong accuracy bar. The strict max < 3 bpm (the camera
         // module's own acceptance threshold) is asserted on the 60 s pipeline test in

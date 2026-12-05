@@ -7,8 +7,8 @@ import SettleCore
 @MainActor
 final class CoherenceMeterTests: XCTestCase {
 
-    /// Pacer-like breath phase: 0 -> 1 -> 0 over each cycle, cycles starting at breathing start (30 s).
-    private func breathPhase(_ t: TimeInterval, period: Double, origin: TimeInterval = 30) -> Double {
+    /// Pacer-like breath phase: 0 -> 1 -> 0 over each cycle, cycles starting at breathing start (SessionTimeline.calibrateEnd).
+    private func breathPhase(_ t: TimeInterval, period: Double, origin: TimeInterval = SessionTimeline.calibrateEnd) -> Double {
         let local = (t - origin).truncatingRemainder(dividingBy: period)
         return (1 - cos(2 * .pi * local / period)) / 2
     }
@@ -37,7 +37,7 @@ final class CoherenceMeterTests: XCTestCase {
         var out = Run()
         var t = t0
         while t <= t1 + 1e-9 {
-            state.phase = t < 30 ? .calibrating : (t < 270 ? .breathing : .closing)
+            state.phase = t < SessionTimeline.calibrateEnd ? .calibrating : (t < SessionTimeline.breatheEnd ? .breathing : .closing)
             state.elapsed = t
             state.now = t
             state.intent = intent
@@ -65,7 +65,7 @@ final class CoherenceMeterTests: XCTestCase {
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
         // HR follows the breath phase exactly: 70 + 12*(phase - 0.5) -> RSA 12 bpm, locked.
-        let run = run(meter: meter, state: state, from: 30, to: 100, period: 10,
+        let run = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 70, period: 10,
                       hr: { 70 + 12 * (self.breathPhase($0, period: 10) - 0.5) })
         XCTAssertGreaterThan(run.coherence.last!, 0.7)
         // Reward flag: false -> true exactly once, then stays.
@@ -81,7 +81,7 @@ final class CoherenceMeterTests: XCTestCase {
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
         // Same, but a 13 s breath period (variable periods per program).
-        let run = run(meter: meter, state: state, from: 30, to: 120, period: 13,
+        let run = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 90, period: 13,
                       hr: { 70 + 12 * (self.breathPhase($0, period: 13) - 0.5) })
         XCTAssertGreaterThan(run.coherence.last!, 0.7)
     }
@@ -91,7 +91,7 @@ final class CoherenceMeterTests: XCTestCase {
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
         var rng = LCG()
-        let run = run(meter: meter, state: state, from: 30, to: 100, period: 10,
+        let run = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 70, period: 10,
                       hr: { _ in 70 + 3 * (rng.next() - 0.5) }) // +-1.5 bpm noise, no phase lock
         XCTAssertLessThan(run.coherence.last!, 0.2)
         XCTAssertFalse(run.rewards.last!)
@@ -102,7 +102,7 @@ final class CoherenceMeterTests: XCTestCase {
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
         // Perfectly phase-locked HR, but Energise doesn't measure RSA.
-        let run = run(meter: meter, state: state, from: 30, to: 100, period: 3,
+        let run = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 70, period: 3,
                       hr: { 70 + 12 * (self.breathPhase($0, period: 3) - 0.5) },
                       intent: .energize)
         XCTAssertTrue(run.coherence.allSatisfy { $0 == 0 })
@@ -113,7 +113,7 @@ final class CoherenceMeterTests: XCTestCase {
         let meter = CoherenceMeter()
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
-        let run = run(meter: meter, state: state, from: 30, to: 100, period: 10,
+        let run = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 70, period: 10,
                       hr: { 70 + 12 * (self.breathPhase($0, period: 10) - 0.5) },
                       quality: 0.1) // below the 0.25 gate
         XCTAssertLessThan(run.coherence.last!, 0.05)
@@ -123,12 +123,12 @@ final class CoherenceMeterTests: XCTestCase {
         let meter = CoherenceMeter()
         let state = SessionState()
         meter.start(state: state, clock: LiveClock())
-        _ = run(meter: meter, state: state, from: 30, to: 100, period: 10,
+        _ = run(meter: meter, state: state, from: SessionTimeline.calibrateEnd, to: SessionTimeline.calibrateEnd + 70, period: 10,
                 hr: { 70 + 12 * (self.breathPhase($0, period: 10) - 0.5) })
         XCTAssertTrue(state.experience.coherenceRewardShown)
         XCTAssertGreaterThan(state.experience.coherence, 0.6)
 
-        state.phase = .summary; state.elapsed = 300; state.now = 300
+        state.phase = .summary; state.elapsed = SessionTimeline.closeEnd; state.now = SessionTimeline.closeEnd
         meter.tick(state: state)
         state.phase = .calibrating; state.elapsed = 0; state.now = 0
         meter.tick(state: state)
