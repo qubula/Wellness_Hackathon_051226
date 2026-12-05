@@ -381,18 +381,19 @@ private struct BottomLines: View {
     var body: some View {
         let m = main
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                Text(m.text)
-                    .font(Type.display(Self.size(state, m.text)))
-                    .tracking(Type.tight(Self.size(state, m.text)))
-                    .opacity(state.phase == .idle ? 1 : 0.85)
-                    .lineLimit(1).minimumScaleFactor(0.4)
-                    .opacity(m.weak ? 0.42 : 0.92)
-                    .id(state.phase == .idle && !draft.isEmpty ? "draft" : m.text)
-                    .transition(.blurReplace.combined(with: .offset(y: 6)))
-                if state.phase == .idle && !draft.isEmpty { Caret() }
-                if state.phase == .idle && draft.isEmpty && !resolving && result == nil {
-                    TypewriterHint().transition(.blurReplace)
+            Group {
+                if state.phase == .idle && !resolving && result == nil {
+                    // One stable line for typing: example phrases when empty, your words when typing.
+                    // Same Text, same font, caret is a glyph of the same font → nothing jumps.
+                    IdleTypeLine(draft: draft)
+                } else {
+                    Text(m.text)
+                        .font(Type.display(Self.size(state, m.text)))
+                        .tracking(Type.tight(Self.size(state, m.text)))
+                        .lineLimit(1).minimumScaleFactor(0.4)
+                        .opacity(m.weak ? 0.42 : (state.phase == .idle ? 0.95 : 0.8))
+                        .id(m.text)
+                        .transition(.blurReplace.combined(with: .offset(y: 6)))
                 }
             }
             .frame(height: state.phase == .idle ? 150 : 80, alignment: .bottomLeading)
@@ -460,21 +461,30 @@ private struct FingersHint: View {
     }
 }
 
-/// Example phrases typed out with a human rhythm, so it's obvious you can just type (Kuba).
-private struct TypewriterHint: View {
-    private static let phrases = ["energise me", "a quick brain refresh", "help me unwind",
-                                  "I need to focus", "calm my racing mind", "lift my mood"]
+/// The idle typing line (Kuba: no text box). Shows example phrases typed by a "human" until you
+/// type; then shows your words. One Text + a caret glyph in the same font, so nothing shifts.
+private struct IdleTypeLine: View {
+    let draft: String
     @State private var start = Date()
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
-            HStack(spacing: 2) {
-                Text(Self.text(at: tl.date.timeIntervalSince(start)))
-                    .font(Type.display(72)).tracking(Type.tight(72)).opacity(0.35)
-                Caret()
-            }
+            let t = tl.date.timeIntervalSince(start)
+            let typing = !draft.isEmpty
+            let shown = typing ? draft : TypewriterHint.text(at: t)
+            let caretOn = typing ? (0.35 + 0.65 * (0.5 + 0.5 * cos(t * 2 * .pi / 1.2))) : 0.5
+            (Text(shown) + Text("|").foregroundColor(.primary.opacity(caretOn)))
+                .font(Type.display(72)).tracking(Type.tight(72))
+                .lineLimit(1).minimumScaleFactor(0.4)
+                .opacity(typing ? 0.95 : 0.35)
+                .animation(nil, value: shown)
         }
     }
+}
+
+private enum TypewriterHint {
+    static let phrases = ["energise me", "a quick brain refresh", "help me unwind",
+                          "I need to focus", "calm my racing mind", "lift my mood"]
 
     /// Deterministic typing: per-character jittered delays, hold, quick delete, pause.
     static func text(at t: Double) -> String {
