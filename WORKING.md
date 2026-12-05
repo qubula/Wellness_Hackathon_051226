@@ -10,7 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **Pivot?** Critical review + proposal in [docs/pivot.md](docs/pivot.md). In short: your body becomes the controller. You breathe through your fingers (gentle press in, release out, measured by the trackpad), the world reacts instantly, haptics build anticipation before each turn, every heartbeat visibly thumps the screen, and you unlock new worlds (e.g. Tide → Aurora → Stars) only when your body reaches the goal. 2 minutes. Options A (full, ~90 min), B (polish only, ~30 min), C (core pivot, ~60 min, recommended). Which one?
+  - **→** 
 
 ## AI suggestions
 
