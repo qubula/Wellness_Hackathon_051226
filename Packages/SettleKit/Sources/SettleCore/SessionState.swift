@@ -14,6 +14,8 @@ public final class SessionState {
     /// Current session-clock time.
     public var now: TimeInterval = 0
     public var breath = BreathState()
+    /// Experience arc: chapter, cue, breath step, intensity, coherence (docs/experience.md).
+    public var experience = ExperienceState()
 
     /// What the user needs before the session (intent picker). Drives Presets.select(intent:).
     public var intent: SessionIntent = .calm
