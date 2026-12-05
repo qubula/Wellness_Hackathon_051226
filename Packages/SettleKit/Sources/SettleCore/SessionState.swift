@@ -15,6 +15,9 @@ public final class SessionState {
     public var now: TimeInterval = 0
     public var breath = BreathState()
 
+    /// What the user needs before the session (intent picker). Drives Presets.select(intent:).
+    public var intent: SessionIntent = .calm
+
     // Sensors (each written only by its module)
     public var cameraPulse = PulseReading()      // SettleCamera
     public var trackpadPulse = PulseReading()    // SettleTrackpad (experimental)

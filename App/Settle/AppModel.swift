@@ -59,6 +59,24 @@ final class AppModel {
         controller.startSession()
     }
 
+    /// Intent picker: apply an intent immediately — swap the preset set (with a ~2 s crossfade
+    /// inside Presets.preset), record it on the state, and restart the tuner at variation 0.
+    func choose(intent: SessionIntent) {
+        guard state.phase == .idle else { return }
+        Presets.select(intent: intent, activeIndex: state.tuner.activePreset)
+        state.intent = intent
+        state.tuner.activePreset = 0
+    }
+
+    /// Intent picker text field: resolve free text to an intent (keyword match, then on-device
+    /// Foundation Models, then calm) and apply it. Returns the intent + optional short reason
+    /// for the picker's result line. Never blocks the UI.
+    func resolve(text: String) async -> (SessionIntent, String?) {
+        let resolved = await IntentResolver.resolve(text)
+        choose(intent: resolved.0)
+        return resolved
+    }
+
     func reset() {
         controller.reset()
     }
