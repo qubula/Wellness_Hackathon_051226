@@ -7,4 +7,4 @@
 - [calm-score.md](calm-score.md) — the calm-score / coherence formula: RSA amplitude, HR slope, trial score, session summary
 - [tuner.md](tuner.md) — the v1 tuner decision loop (colour-preset trials; superseded by the director in [adaptive.md](adaptive.md), kept for reference)
 - [replay.md](replay.md) — session recording and replay mode (⌥⌘R)
-- [media/](media/) — all visual assets: `banner.jpg` + `logo.png` (cropped from the app's own 1080p frames), `hero.gif` (a real breathing session assembled from `film/breathe/` frames), and 11 real screen renders from `tools/snapshots.sh`
+- [media/](media/) — all visual assets: `logo.png` (cropped from the app's own Focus screen), `hero.gif` (a real 9 s breathing session assembled from `film/breathe/` frames), and 11 real screen renders from `tools/snapshots.sh`

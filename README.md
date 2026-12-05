@@ -16,9 +16,7 @@
   <img src="https://img.shields.io/badge/privacy-100%25%20on--device-success" alt="100% on-device">
 </p>
 
-<p align="center"><img src="docs/media/banner.jpg" width="100%" alt="Settle — a glowing sphere over a calm aurora"></p>
-
-<p align="center"><img src="docs/media/hero.gif" width="720" alt="A live Settle session — the sphere breathing with a live heart rate"></p>
+<p align="center"><img src="docs/media/hero.gif" width="760" alt="A live Settle session — the sphere breathing with a live heart rate"></p>
 <p align="center"><i>A real session, rendered from the app's own frames: the sphere swells on the in-breath and settles on the out-breath while the camera reads the pulse live (76 bpm, top right).</i></p>
 
 ---
@@ -74,7 +72,7 @@ Settle is designed to feel like **an object, not an app**:
   <img src="docs/media/11-summary-heart.jpg" width="49%" alt="Summary — heart rate down 7 bpm">
 </p>
 
-<p align="center"><i>Real renders of every screen, produced by <a href="tools/snapshots.sh"><code>tools/snapshots.sh</code></a>; the banner, logo and hero GIF above are cropped/assembled from the app's own 1080p frames.</i></p>
+<p align="center"><i>Real renders of every screen, produced by <a href="tools/snapshots.sh"><code>tools/snapshots.sh</code></a>; the logo and hero GIF above are cropped/assembled from the app's own 1080p frames.</i></p>
 
 ## How we got here — the design decisions
 
@@ -207,7 +205,7 @@ video/                 Pitch video script + storyboard (drafts — redone agains
 inspo/                 Design inspiration the visuals were built from (images + colour states)
 ```
 
-Documentation index: [docs/README.md](docs/README.md) · media (banner, logo, hero GIF, all screens): [docs/media/](docs/media/)
+Documentation index: [docs/README.md](docs/README.md) · media (logo, hero GIF, all screens): [docs/media/](docs/media/)
 
 ## Limitations & what's experimental
 
