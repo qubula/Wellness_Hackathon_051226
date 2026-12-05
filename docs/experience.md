@@ -55,3 +55,23 @@ Tempo is per program (`visualEnergy`). Calm programs move like water, Energise m
 - `SessionProgram.forIntent(_:)` in `SettleCore/Programs.swift` builds all 7 programs: 5 chapters at 0/30/90/180/240 s, intensities 0.5/0.8/1.0/1.1/0.5, patterns per the §2 table (chapter 0 repeats the gentle chapter-1 rhythm), `countdown` on Energise chapters 2–3 only, `measuresRSA` false only for Energise.
 - `BreathPacer` now walks any `BreathPattern` with cosine easing (sigh inhale eases 0→0.8, topUp 0.8→1). Cycle starts are tracked exactly, so a chapter's pattern only takes effect at the end of the running cycle (phase 0 there) — no phase jumps at 0/30/90/180/240 s.
 - `SessionController.startSession(program:)` (app passes `forIntent(state.intent)`); each tick writes `state.breath` (`cycle` still = cycles since the 30 s breathing mark) and `state.experience` (chapter/title/line/elapsed, step/progress/stepCounter, cue with 3rd-breath thinning after 120 s and Energise countdown/"Breathe normally", intensity = chapter × (0.4 + 0.6·visualEnergy) smoothed τ≈3 s, visualEnergy).
+
+## 6. v3 (Kuba, 13:20): shorter, always evolving, no chatter
+
+Kuba's feedback on v2: "better, but very long. Each section is monotonous. 'Trying a variation' reads like an internal AI message. Remove unnecessary text. 2–5 minutes. It must evolve, differently per goal."
+
+**Length: 3 minutes.** `SessionTimeline` is now 20 / 160 / 180 s (arrive 0–20, breathing 20–160, landing 160–180). Chapters: Arrive 0–20, Find the rhythm 20–55, Deepen 55–100, Peak 100–145, Land 145–180.
+
+**No chatter.** On screen during a session: the breath cue (or countdown), the thin progress line, the BPM and sync meter top-right, and the one-time reward line. Gone: tuner status ("trying a variation…"), "Finding your pulse", chapter subtitle lines. Chapter titles are a single small word, shown briefly.
+
+**Continuous evolution: something changes every breath, never per section only.** Each goal has its own story, driven by session progress p = elapsed / 180:
+
+| Goal | Story | Breath (per cycle, continuous) | Forms (Claude Code, shader) | Sound (Mistral) |
+| --- | --- | --- | --- | --- |
+| Relax | many things settle into one | exhale lengthens every cycle: 4/5 → 4/8 | 13 drifting forms slowly gather and merge into one sphere by the peak, then it grows and softens | pad descends gently, gets darker and warmer, layers thin out |
+| Energise | one becomes many, faster and brighter | 3/3 → power 1.5/1.5 → 1.2/1.2, round lengths shorten | one form splits to 3, then 13 orbiting faster; colours heat amber → coral → yellow at the peak; recombine at land | tempo and brightness rise with each round; pluck rate follows breath; big release at land |
+| Focus | scattered → one sharp line | box 4-4-4-4, holds lengthen 4 → 5 | a field of points converges into one crisp capsule; spread narrows (tunnel) | ticks get cleaner, noise floor drops |
+| Balance | two halves find each other | 5/5 steady | two eggs breathing in counterphase drift together into one centred form | two voices converge in pitch |
+| Ground | floating → resting | 4-2-6 → 4-2-7 | the form sinks slowly from above centre to below centre, gets heavier (square, less spin) | gets lower and denser |
+| Reflect | noise → pattern | 4/8 → 4/9 | a field of many slowly aligns into a ring (orbit layout) | bells become sparser, more space |
+| Joy | lift | sigh 2+1+5 | three forms rise and bounce on each top-up, getting brighter | brighter, bells on top-ups |

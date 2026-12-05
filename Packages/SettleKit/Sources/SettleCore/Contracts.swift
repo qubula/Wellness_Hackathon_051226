@@ -133,7 +133,7 @@ public struct SessionSummary: Codable, Sendable, Equatable {
 
 /// Fixed session timeline (brief §3). Seconds since session start.
 public enum SessionTimeline {
-    public static let calibrateEnd: TimeInterval = 30
-    public static let breatheEnd: TimeInterval = 270
-    public static let closeEnd: TimeInterval = 300
+    public static let calibrateEnd: TimeInterval = 20
+    public static let breatheEnd: TimeInterval = 160
+    public static let closeEnd: TimeInterval = 180
 }
