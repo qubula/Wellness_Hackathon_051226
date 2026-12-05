@@ -10,11 +10,6 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 - (none open)
 
-## Kuba's proposals
-
-- [ ] **Shapes and composition**: presets vary not just colour and sound but form: sphere, egg, rounded square, triangle, line, and how many (one, a few, many), with different motion and arrangement. All forms still breathe with the same 4 s in / 6 s out. *How:* extend the sphere shader with a form parameter (signed-distance shapes morphing smoothly into each other) plus count/arrangement (1, 3 orbiting, or a slow field of many), and give each of the 4 variations per intent its own form. The tuner then also tests which form calms you. *Cost:* ~45 min (one Mistral shader agent, Claude Code sets the look). *Risk:* many moving forms can feel busy and break "feels like an object", so morphs stay slow (≥ 3 s) and "many" only appears in calmer intents if it tests well.
-  - **→** 
-
 ## AI proposals
 
 - (none open)
@@ -31,11 +26,12 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 - All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
 - Product first: no video, storyboard or repo polish until the product direction and build are settled (Kuba). The early drafts in `video/` and `README.md` are parked and will be rewritten later.
 - Done: M5 summary screen (session-long beat log, RSA-first before/after).
-- Waiting on Kuba: test-panel results, tick on Shapes, INSPO.md for the look.
+- Waiting on Kuba: test-panel results, INSPO.md for the look.
 
 ## Next (agreed)
 
 - Intent picker (chips + type box) and colour states as presets (Kuba, 12:30). Being built by Mistral.
+- Shapes and composition (Kuba's idea): forms (sphere, egg, rounded square, triangle, line), counts (one, a few, many), motion and arrangement vary per preset and still breathe 4 s in / 6 s out. Morphs stay slow (≥ 3 s). Being built by Mistral.
 - Type box uses the on-device model + keyword fallback, never a cloud API (approved).
 - Breathing stays 4 s in / 6 s out for every intent. Intents change colour, sound and form (approved).
 - Tactic: Claude Code directs, Mistral builds (AGENTS.md rule 13). Claude Code specs, reviews, merges and wires. Mistral agents run in parallel.

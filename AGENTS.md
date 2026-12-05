@@ -9,11 +9,11 @@ Project: **Settle**, a hackathon macOS app. Full spec: `BRIEF.md`. Live plan: `W
 
 ## Working files
 4. All planning, status, architecture and coordination go into the markdown files, not chat.
-5. `WORKING.md` stays short, plain and in the same style (no emojis, no explanatory blurbs under headings). Order: Project, then Kuba's sections (My ideas (inbox), Decisions needed, Kuba's proposals, AI proposals, My notes), then `---`, then AI status (Focus, Next (agreed), Schedule, Links). Never put status above Kuba's sections. Move finished work to `DONE.md` (one line each, with time).
+5. `WORKING.md` stays short, plain and in the same style (no emojis, no explanatory blurbs under headings). Order: Project, My ideas (inbox), Decisions needed, AI proposals, My notes, then `---`, then AI status (Focus, Next (agreed), Schedule, Links). Never put status above Kuba's sections. Move finished work to `DONE.md` (one line each, with time).
 6. Items under **AI proposals** are NOT agreed work until Kuba approves them (ticks the box or says so in chat). Then move them to **Next (agreed)**.
 7. Kuba mainly edits **My notes** and approves proposals. Agents edit everything else directly. Never delete Kuba's notes. Move them if needed.
 8. Put only blocking questions under **Decisions needed**. Format each as `- [ ] **Topic**: question`, followed by an indented answer line `  - **→** ` where Kuba writes the answer. When an answer is filled in, act on it and move the item to **Next (agreed)** or `NOTES.md`. AI proposals that need more than a tick get the same `**→**` line.
-8b. **My ideas (inbox)** in `WORKING.md` is Kuba's raw dump. Every time you read `WORKING.md`, turn each new inbox item into a clean one-line entry under **Kuba's proposals**: `- [ ] **Short title**: what it means. *How:* approach. *Cost:* time. *Risk:* if any.`, plus an indented `  - **→** ` line. Then remove it from the inbox. Keep Kuba's wording and intent, and don't drop details. A ticked Kuba proposal moves to **Next (agreed)** like any approval.
+8b. **My ideas (inbox)** is Kuba's raw dump, and Kuba's ideas are **approved by default**. Every time you read `WORKING.md`, move each inbox item to **Next (agreed)** as a clean one-liner (keep Kuba's intent and details) and start building it. Only if it has a real conflict, risk or open choice, ask under **Decisions needed** instead. **AI proposals** are only for the AI's own suggestions.
 9. When spawning or instructing another agent, give it these rules and point it at the relevant files.
 
 ## Code

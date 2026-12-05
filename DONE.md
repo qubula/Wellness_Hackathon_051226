@@ -18,3 +18,4 @@
 - 12:25 M5 summary merged (Mistral). Kuba: product first. Video/README drafts parked, presentation work stops until the build is settled.
 - 12:30 Intent picker approved. Launched the Mistral intent agent.
 - 12:35 Approved: on-device type box, slow breathing for all intents. Shapes idea turned into a Kuba's proposal.
+- 12:40 Simplified WORKING.md: removed 'Kuba's proposals'. Kuba's inbox ideas are approved by default and go straight to Next (agreed). AI proposals are for the AI's own suggestions only.
