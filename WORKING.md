@@ -34,10 +34,12 @@ Settle: a 5-minute laptop reset where a sphere and sound breathe with you, the c
 
 - M2 check: open the test panel (⌥⌘D). Left: green/yellow/red check for every part. Right: camera bpm vs your taps (Space on each felt beat, C clears), with a match verdict and a 30 s heart-rate chart. Report what it shows and how the sound feels.
 - All modules are done and wired, including the recorder and replay (⌥⌘R plays `demo.json`, otherwise the latest recording). Sessions are saved to `~/Library/Application Support/Settle/recordings/`.
-- Kuba gathers UI inspiration. Final sphere and UI look waits for it.
+- Mistral now: M5 summary screen, README + docs, video script + storyboard + shot list.
+- Waiting on Kuba: test-panel results, ticks on the intent/colour proposals, INSPO.md for the sphere look.
 
 ## Next (agreed)
 
+- Tactic: Claude Code directs, Mistral builds (AGENTS.md rule 13). Claude Code specs, reviews, merges and wires. Mistral agents run in parallel.
 - Reference heart rate = tap-along: debug overlay (⌥⌘D), Space on each felt beat.
 - All review proposals (P1–P6, S1–S7, C1–C10) are in [Architecture](ARCHITECTURE.md).
 - Demo laptop = Kuba's M1 (macOS 27.2).
