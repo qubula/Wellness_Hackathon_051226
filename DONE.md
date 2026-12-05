@@ -26,3 +26,4 @@
 - 12:48 Trackpad fixed (Mistral). TypeBuffer + 6 tests (backspace bug fixed), snapshot runner (13 screens), snappier motion (0.6 s / 0.22 s springs), sphere centre and halo fixes from the snapshots. Rule: agents never kill Kuba's app.
 - 12:53 Camera recalibrated from real data (Mistral): quality now non-zero live, bpm needs a still face for ~20 s. Premium pass: launch intro stagger, breath-scaled cue text, Reduce Motion support (from Kuba's animation skill).
 - 13:10 Design v2 (Claude Code): experience spec (docs/experience.md) + contracts; chapter titles/progress, cues/countdown, coherence visuals, per-intent forms, vivid Energise. Coherence meter + tuner (Mistral). Waiting: programs engine, sound/haptics.
+- 13:15 Experience v2 complete: programs engine, sound per program + haptics, coherence meter wired. Full test suite green. Relaunched for Kuba.
