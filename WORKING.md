@@ -10,7 +10,10 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **Hold glitch: fixed?** Two causes found and fixed: the sound jumped in level at the start and end of every hold (audible click), and the trackpad ticks used a guessed hold length (mistimed ticks). Visual steps are proven stable by a new test. If it still glitches: is it sound, the fingers (haptics), or the picture?
+  - **→** 
+- [ ] **Deadline 16:30 (~25 min)**: stop features now and do the README + short demo prep, or keep polishing the app until the end?
+  - **→** 
 
 ## AI suggestions
 

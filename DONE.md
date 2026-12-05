@@ -41,3 +41,4 @@
 - 15:38 Story recap + live signal indicators + docs/signals.md (Claude Code).
 - 15:45 Swiss typography redesign (Claude Code), snapshot-checked.
 - 15:55 Judder root cause fixed (render-time breath smoothing), fingers-lifted pause (Claude Code). 636 tests green.
+- 16:06 Hold glitch: un-smoothed hold shimmer gain (click) + guessed hold length in haptics. Fixed, 639 tests green.
