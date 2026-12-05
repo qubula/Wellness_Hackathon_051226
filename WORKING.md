@@ -10,7 +10,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Questions for Kuba
 
-- (none)
+- [ ] **Is the heart rate right?** Open the test panel (⌥⌘D). Top right: the live camera pulse wave with a red tick per detected beat, and your trackpad pressure below it. Tap Space on each beat you feel at your wrist or neck: does "camera" match "your taps"? It reads ~45–50 bpm now, which I suspect is half your real rate. The camera agent is fixing that.
+  - **→** 
 
 ## AI suggestions
 
@@ -24,8 +25,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Building now
 
-- Camera heart rate still searching live (Kuba 14:05). Camera agent is replaying the fresh 10-min dump to find which quality factor is 0, adding an FFT fallback so a still face gets a bpm in ~15 s, and exposing the live waveform.
-- Live pulse view for judging it (Kuba): a heartbeat waveform with beat ticks in the test panel (⌥⌘D). Note: the pulse comes from the camera (face colour), not the fingers. The trackpad pressure trace will be shown next to it. Claude Code, after the camera agent exposes the waveform.
+- Camera bpm locks after ~20 s now, but reads about half (45–50). Fixing the harmonic choice: camera agent.
 
 ## To build
 
@@ -40,6 +40,8 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Live pulse view in the test panel (⌥⌘D): camera waveform, beat ticks, trackpad pressure.
+- Camera root cause fixed: the beat detector locked onto a 2.4 Hz artefact, so quality was always 0. Now there's an FFT fallback and a bpm after ~20 s.
 - Break nudge (Kuba's idea, nudge theory): after 50 min of continuous work a small glass panel slides in top-right: "You've been going for 52 min. Take a 3-minute reset?" Start / Later (snooze 20 min). Demo: ⌥⌘B, or launch with `--nudge-after 40` (seconds). Vision for the storyboard: also offer it while you wait for an AI to finish.
 - v3 experience: 3-min sessions, 7 goal-specific programs that evolve every breath (breath, visuals, sound), 5-part arc, live heart–breath sync with visible reward, trackpad haptics, no chatter.
 - Trackpad fixed: talks to the real trackpad (skips the Touch Bar), 2 resting fingers detected.
