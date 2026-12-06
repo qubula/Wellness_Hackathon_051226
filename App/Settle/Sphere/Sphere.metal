@@ -12,20 +12,15 @@ static float hash21(float2 p) {
     return fract(p.x * p.y);
 }
 
-// Gradient (Perlin-style) noise with a quintic fade: smooth, no axis-aligned grid artefacts.
-static float2 grad2(float2 p) {
-    float h = hash21(p) * 6.2831853;
-    return float2(cos(h), sin(h));
-}
 static float vnoise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
-    float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    float a = dot(grad2(i), f);
-    float b = dot(grad2(i + float2(1, 0)), f - float2(1, 0));
-    float c = dot(grad2(i + float2(0, 1)), f - float2(0, 1));
-    float d = dot(grad2(i + float2(1, 1)), f - float2(1, 1));
-    return 0.5 + 0.75 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1, 0));
+    float c = hash21(i + float2(0, 1));
+    float d = hash21(i + float2(1, 1));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 static float fbm(float2 p) {
@@ -33,7 +28,7 @@ static float fbm(float2 p) {
     float a = 0.5;
     for (int i = 0; i < 4; i++) {
         v += a * vnoise(p);
-        p = float2(1.6 * p.x - 1.2 * p.y, 1.2 * p.x + 1.6 * p.y) + float2(17.1, 9.2);   // rotate octaves
+        p = p * 2.03 + float2(17.1, 9.2);
         a *= 0.5;
     }
     return v;
@@ -79,12 +74,6 @@ static float sdEgg(float2 q, float r) {
     return length(e) - rr;
 }
 
-// Squircle (superellipse n = 4): the Apple-style rounded square.
-static float sdSquircle(float2 q, float r) {
-    float2 a = abs(q) / max(r, 1e-4);
-    return (pow(pow(a.x, 4.0) + pow(a.y, 4.0), 0.25) - 1.0) * r * 0.92;
-}
-
 static float sdRoundBox(float2 q, float r) {
     float rr = r * 0.30;
     float2 b = float2(r * 0.92) - rr;
@@ -99,7 +88,7 @@ static float sdRoundTri(float2 q, float r) {
     p.y = p.y + r * 1.05 / k;
     if (p.x + k * p.y > 0.0) p = float2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
     p.x -= clamp(p.x, -2.0 * r * 1.05, 0.0);
-    return -length(p) * sign(p.y) - r * 0.30;
+    return -length(p) * sign(p.y) - r * 0.14;
 }
 
 static float sdCapsule(float2 q, float r) {
@@ -112,8 +101,8 @@ static float sdCapsule(float2 q, float r) {
 
 static float sdShape(int shape, float2 q, float r) {
     if (shape == 1) return sdEgg(q, r);
-    if (shape == 2) return sdSquircle(q, r);
-    if (shape == 3) return sdRoundTri(float2(q.x, -q.y - 0.12 * r), r * 0.92);   // point up, optically centred
+    if (shape == 2) return sdRoundBox(q, r);
+    if (shape == 3) return sdRoundTri(q, r);
     if (shape == 4) return sdCapsule(q, r);
     return sdCircle(q, r);
 }
@@ -176,7 +165,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     float spray = hash21(pos * 0.73);
     float sprayed = smoothstep(spray - 0.18, spray + 0.18, cover) * smoothstep(0.0, 0.10, cover);
     // Coherence makes it beautiful: sprayed, grainy edge → smooth, luminous edge.
-    cover = mix(cover, sprayed, (0.25 + 0.25 * grain) * (1.0 - 0.85 * coherence));
+    cover = mix(cover, sprayed, (0.55 + 0.35 * grain) * (1.0 - 0.85 * coherence));
 
     float r = 1.0 - depth;                                       // 0 centre … 1 edge
     float tLight = pow(r, 1.25);
@@ -203,18 +192,13 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
                                      half4 bgBase, half4 bgA, half4 bgB, half4 bgC,
                                      float lightness, float grainAmount,
                                      float coherence, float energy,
-                                     float spread, float yOffset, float order,
-                                     float squeeze, float bgLift, float screenPulse,
-                                     float psy, float warp, float kaleido, float breathRipple,
-                                     float tunnel, float huePhase, float breathAmp,
-                                     float aurora, float stars, float rays, float formVis) {
+                                     float spread, float yOffset, float order) {
     float minDim = min(size.x, size.y);
     float2 p0 = (pos - size * 0.5) / minDim;
-    p0 *= 1.0 - 0.005 * beat * screenPulse;                         // heartbeat thump: whole screen
     float2 p = p0 - float2(0.0, yOffset);
 
     // ---- background: OKLab blob field, slow drift (periods 40–90 s) ----
-    float2 w = p0 * (1.0 - 0.06 * breath) + 0.06 * float2(fbm(p0 * 1.6 + time * 0.012), fbm(p0 * 1.6 - time * 0.010 + 7.0));
+    float2 w = p0 + 0.06 * float2(fbm(p0 * 1.6 + time * 0.012), fbm(p0 * 1.6 - time * 0.010 + 7.0));
     float2 cA = float2(-0.42 + 0.10 * sin(time * 0.071), -0.30 + 0.08 * cos(time * 0.053));
     float2 cB = float2( 0.45 + 0.09 * cos(time * 0.061),  0.22 + 0.10 * sin(time * 0.047));
     float2 cC = float2( 0.05 + 0.12 * sin(time * 0.039),  0.48 + 0.07 * cos(time * 0.067));
@@ -222,65 +206,6 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     lab = mix(lab, toOklab(float3(bgA.rgb)), exp(-dot(w - cA, w - cA) / 0.16) * 0.95);
     lab = mix(lab, toOklab(float3(bgB.rgb)), exp(-dot(w - cB, w - cB) / 0.13) * 0.95);
     lab = mix(lab, toOklab(float3(bgC.rgb)), exp(-dot(w - cC, w - cC) / 0.11) * 0.90);
-
-    // ---- the journey layer: smooth liquid gradients (Kuba's inspo, 15:05) ----
-    // Low-frequency flow only (no high-frequency fbm, no kaleidoscope): long, clean OKLab
-    // gradients. Modes: mesh (soft blobs), flame (rising curtains), ribbon (liquid bands), rings.
-    if (psy > 0.01) {
-        float r0 = length(p0);
-        float2 uv = p0 * (1.0 - 0.08 * (breath - 0.5) * breathAmp);
-        float2 fw = float2(vnoise(uv * 0.9 + float2(0.0, time * 0.04)),
-                           vnoise(uv * 0.9 + float2(5.2, -time * 0.035))) - 0.5;
-        float2 u2 = uv + warp * 0.7 * fw;
-        float2 fw2 = float2(vnoise(u2 * 1.3 + float2(3.1, time * 0.03)),
-                            vnoise(u2 * 1.3 + float2(7.7, -time * 0.03))) - 0.5;
-        float2 u3 = u2 + warp * 0.4 * fw2;
-
-        float vMesh = 0.5 + 0.5 * sin(u3.x * 2.0 + time * 0.10) * cos(u3.y * 1.7 - time * 0.08);
-        float fl = vnoise(float2(u3.x * 2.6, u3.y * 0.7 - time * 0.22));
-        float vFlame = clamp(0.55 - u3.y * 1.15 + (fl - 0.5) * 1.1, 0.0, 1.0);
-        float vRibbon = 0.5 + 0.5 * sin((u3.x * 1.4 + u3.y * 2.3 + fw2.x * 3.0) * 2.6 + time * 0.18);
-        float vRings = 0.5 + 0.5 * sin(length(u3) * 8.0 - time * 0.45 - breath * 3.1416);
-
-        float wF = clamp(aurora, 0.0, 1.0), wR = clamp(rays, 0.0, 1.0), wT = clamp(tunnel, 0.0, 1.0);
-        float wM = max(0.0, 1.0 - wF - wR - wT);
-        float v = (vMesh * wM + vFlame * wF + vRibbon * wR + vRings * wT) / max(wM + wF + wR + wT, 1e-3);
-        v = clamp(v + 0.12 * sin(huePhase * 6.2831853), 0.0, 1.0);
-
-        // Non-cyclic palette c0 → c1 → c2 → c3 (smoothstep between stops): long, clean gradients.
-        float3 c0 = toOklab(float3(bgBase.rgb)), c1 = toOklab(float3(bgA.rgb));
-        float3 c2 = toOklab(float3(bgB.rgb)), c3 = toOklab(float3(bgC.rgb));
-        float idx = v * 3.0;
-        float f = fract(idx); f = f * f * (3.0 - 2.0 * f);
-        float3 pl = idx < 1.0 ? mix(c0, c1, f) : idx < 2.0 ? mix(c1, c2, f) : mix(c2, c3, min(f + step(3.0, idx), 1.0));
-
-        // Soft breath ripple: low frequency, gentle.
-        pl.x += breathRipple * 0.025 * sin(r0 * 9.0 - breath * 6.2832) * smoothstep(0.05, 0.4, r0);
-
-        // Stars (dark worlds): slow parallax, gentle twinkle.
-        if (stars > 0.01) {
-            float st = 0.0;
-            for (int L = 0; L < 2; L++) {
-                float sc = 46.0 + 34.0 * float(L);
-                float2 sp = p0 * sc + float2(time * (0.10 + 0.08 * float(L)), 0.0);
-                float2 cell = floor(sp);
-                float h = hash21(cell + 3.1 * float(L));
-                float2 off = float2(hash21(cell + 7.7), hash21(cell + 1.3)) - 0.5;
-                float dd = length(fract(sp) - 0.5 - 0.6 * off);
-                float tw = 0.8 + 0.2 * sin(time * 0.6 + h * 40.0);
-                st += step(0.95, h) * smoothstep(0.09, 0.0, dd) * tw;
-            }
-            pl.x += stars * 0.30 * st;
-        }
-        lab = mix(lab, pl, psy);
-    }
-
-    // Whole field breathes (soft, peripheral: you don't have to stare at the centre) and carries a
-    // faint heartbeat at the edges (interoception). Low amplitude, ≤ 2 Hz: no flicker.
-    float edge = smoothstep(0.25, 0.85, length(p0 * float2(1.0, 1.25)));
-    lab.x += (0.035 + 0.07 * breathAmp) * (breath - 0.5) * (1.0 - 0.3 * edge);
-    lab.x += (0.020 + 0.03 * psy) * beat * screenPulse * (0.4 + 0.6 * edge);
-    lab.x += bgLift;
     float3 bg = fromOklab(lab);
 
     // ---- forms ----
@@ -291,8 +216,7 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     int nMax = min(max(nA, nB), 16);
     bool sameCount = (nA == nB);
 
-    float baseR = (0.19 + 0.10 * breath + 0.005 * beat) * mix(0.86, 1.0, intensity) * (1.0 - 0.14 * squeeze);
-    grain = min(grain + 0.6 * squeeze, 1.0);                     // gripping → rougher edge
+    float baseR = (0.165 + 0.085 * breath + 0.004 * beat) * mix(0.86, 1.0, intensity);
     float spin = rotation + time * 0.04;
 
     float3 coreC = float3(core.rgb), rimC = float3(rim.rgb);
@@ -343,14 +267,14 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     }
 
     // Halo: light mode = a faint tint of the form colour; dark mode = a real glow.
-    float haloAmt = min(acc.halo, 1.0) * (0.30 + 0.40 * breath + 0.45 * coherence) * mix(0.5, 1.0, intensity) * formVis;
+    float haloAmt = min(acc.halo, 1.0) * (0.30 + 0.40 * breath + 0.45 * coherence) * mix(0.5, 1.0, intensity);
     float3 haloLight = fromOklab(mix(toOklab(bg), toOklab(edgeLight), 0.55));
     float3 withHalo = mix(bg + centreDark * haloAmt * 0.45, mix(bg, haloLight, haloAmt * 0.5), lightness);
 
-    float formAlpha = acc.a * mix(0.55, 1.0, intensity) * formVis;
+    float formAlpha = acc.a * mix(0.55, 1.0, intensity);
 
     // Heartbeat ring: appears with coherence, expands softly on each (smoothed) beat.
-    if (coherence > 0.05 && beat > 0.001 && formVis > 0.01) {
+    if (coherence > 0.05 && beat > 0.001) {
         float ringR = baseR * (1.25 + 0.35 * (1.0 - beat));
         float ring = exp(-pow((length(p) - ringR) / (0.010 + 0.01 * (1.0 - beat)), 2.0)) * beat * coherence;
         float3 ringCol = mix(centreDark, centreLight, lightness);
@@ -361,6 +285,6 @@ static void shadeInstance(float2 pos, float2 q, float d, float rs, float alpha, 
     // Film grain (static, luminance only) + dither.
     float g = hash21(pos) - 0.5;
     float g2 = hash21(pos * 1.37 + 11.0) - 0.5;
-    outc += (g * 0.75 + g2 * 0.25) * (0.006 + 0.014 * grainAmount);   // fine film grain + dither
+    outc += (g * 0.75 + g2 * 0.25) * (0.035 + 0.075 * grainAmount);
     return half4(half3(clamp(outc, 0.0, 1.0)), 1.0h);
 }

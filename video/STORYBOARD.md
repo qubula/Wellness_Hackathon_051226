@@ -1,7 +1,5 @@
 # Settle — pitch video storyboard
 
-> **Status (repo formatting pass, 16:30):** draft written 12:15 against the v1 experience; redo the app-recording scenes (S03–S07) against the shipped v3 screens — see `docs/experience.md`, `docs/adaptive.md`, `docs/media/`.
-
 12 scenes, 2:30 total. Companion to `SCRIPT.md` (same scene IDs and times).
 
 ## Visual language (all scenes)

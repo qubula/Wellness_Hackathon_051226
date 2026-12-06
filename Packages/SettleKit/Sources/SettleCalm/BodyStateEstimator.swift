@@ -65,13 +65,8 @@ public final class BodyStateEstimator: SessionModule {
         lastUpdate = now
         if !baselineReady {
             guard now >= SessionTimeline.calibrateEnd else { return }
-            computeBaseline(upTo: SessionTimeline.calibrateEnd)
+            computeBaseline()
             baselineReady = true
-        } else if state.phase == .breathing,
-                  state.elapsed < SessionTimeline.calibrateEnd + 25 {
-            // Pivot C: Arrive is only 10 s — refine the baseline with what's available during
-            // world 0 (median of everything so far).
-            computeBaseline(upTo: state.elapsed)
         }
         update(state: state, now: now)
     }
@@ -98,15 +93,16 @@ public final class BodyStateEstimator: SessionModule {
 
     // MARK: - Baseline (Arrive, first 20 s)
 
-    private func computeBaseline(upTo: TimeInterval) {
-        let hrs = hrBuf.filter { $0.t < upTo && $0.q >= 0.3 && !$0.bpm.isNaN }.map { $0.bpm }
+    private func computeBaseline() {
+        let end = SessionTimeline.calibrateEnd
+        let hrs = hrBuf.filter { $0.t < end && $0.q >= 0.3 && !$0.bpm.isNaN }.map { $0.bpm }
         baselineBPM = Self.median(hrs)
-        let ts = touchBuf.filter { $0.t < upTo && $0.fingers } // resting fingers only (audit fix)
+        let ts = touchBuf.filter { $0.t < end }
         if !ts.isEmpty {
             baselinePressure = Self.mean(ts.map { $0.pressure })
             baselineTension = Self.median0(ts.map { $0.tension })
         }
-        let es = eyeBuf.filter { $0.t < upTo && $0.e.quality > 0.3 }.map { $0.e }
+        let es = eyeBuf.filter { $0.t < end && $0.e.quality > 0.3 }.map { $0.e }
         if !es.isEmpty {
             baselineBlink = Self.mean(es.map { $0.blinkRate })
             baselineMotion = Self.mean(es.map { $0.headMotion })
@@ -125,10 +121,7 @@ public final class BodyStateEstimator: SessionModule {
         let tw = touchBuf.filter { $0.t >= t - 10 }
         let pressureNow = Self.mean(tw.map { $0.pressure })
         let tensionNow = Self.median0(tw.map { $0.tension })
-        // DECISION (audit fix): touch counts only while the user is actually resting fingers
-        // (fingersDown somewhere in the recent window). Typing / cursor movement (0–1 fingers,
-        // frames up to ~126 Hz) is ignored entirely — lifts and pressure variability included.
-        let touchActive = tw.contains { $0.fingers }
+        let fingersNow = tw.last?.fingers ?? false
 
         let ew = eyeBuf.filter { $0.t >= t - 10 && $0.e.quality > 0.3 }.map { $0.e }
         let eyesAvail = !ew.isEmpty
@@ -138,12 +131,12 @@ public final class BodyStateEstimator: SessionModule {
         let headMotion = Self.mean(ew.map { $0.headMotion })
         let opennessNorm = Self.median(ew.compactMap { $0.opennessNorm })
 
-        // arousal −1…+1 (renormalised over the signals we actually have; missing = contributes 0)
+        // arousal −1…+1 (renormalised over the signals we actually have)
         var at: [(v: Double, w: Double)] = []
         if pulseAvail, let h = hrNow, let b = baselineBPM {
             at.append((Self.clamp((h - b) / 8, -1, 1), 0.5)) // 8 bpm off baseline = full scale
         }
-        if touchActive {
+        if fingersNow {
             at.append((Self.clamp((tensionNow - baselineTension) / 0.2, -1, 1), 0.25))
         }
         if eyesAvail {
@@ -162,7 +155,7 @@ public final class BodyStateEstimator: SessionModule {
         if pulseAvail, let h = hrNow, let b = baselineBPM {
             dt.append((Self.clamp((b - h) / 12, 0, 1), 0.1)) // HR far below baseline
         }
-        if touchActive {
+        if fingersNow {
             dt.append((Self.clamp((baselinePressure - pressureNow) / 0.4, 0, 1), 0.1))
         }
         let drowsiness = dt.isEmpty ? 0
@@ -171,7 +164,7 @@ public final class BodyStateEstimator: SessionModule {
         // restlessness 0…1
         var rt: [(v: Double, w: Double)] = []
         if eyesAvail { rt.append((Self.clamp(headMotion / 0.4, 0, 1), 0.4)) }
-        if touchActive {
+        if fingersNow {
             rt.append((Self.clamp((tensionNow - baselineTension) / 0.25, 0, 1), 0.35))
             let lifts = liftTimes.filter { $0 >= t - 30 }.count
             rt.append((Self.clamp(Double(lifts) / 6, 0, 1), 0.25))
@@ -197,42 +190,25 @@ public final class BodyStateEstimator: SessionModule {
         }
         if label == .unknown || (best != label && bestScore > curScore + 0.1) { label = best }
 
-        // goal alignment per the spec's goal table. Audit fix: a missing/low-quality signal
-        // contributes 0 and drops out of the weights (renormalised); with NO signals at all,
-        // alignment = 0 (not "going the wrong way").
+        // goal alignment per the spec's goal table (coherence only for RSA-measuring programs)
         let program = SessionProgram.forIntent(state.intent)
         let coherence = program.measuresRSA ? state.experience.coherence : 0
         let eyeOpen = opennessNorm ?? 0.5
-        let anySignal = pulseAvail || touchActive || eyesAvail
-        var terms: [(v: Double, w: Double)] = []
-        if anySignal {
-            switch state.intent {
-            case .focus: // calm-alert, eyes open
-                terms.append((1 - 2 * abs(arousal), 0.4))
-                if eyesAvail {
-                    terms.append((eyeOpen, 0.3))
-                    terms.append((-drowsiness, 0.5))
-                }
-                if touchActive || eyesAvail { terms.append((-restlessness, 0.2)) }
-            case .energize, .joy: // arousal up, eyes open
-                terms.append((arousal, 0.5))
-                if eyesAvail { terms.append((eyeOpen, 0.3)) }
-                if pulseAvail, let h = hrNow, let b = baselineBPM {
-                    terms.append((Self.clamp((h - b) / 8, -1, 1), 0.2))
-                }
-            default: // relax family: arousal down, restlessness down, coherence up
-                terms.append((-arousal, 0.5))
-                if touchActive || eyesAvail { terms.append((0.5 - restlessness, 0.3)) }
-                if program.measuresRSA && pulseAvail { terms.append((coherence, 0.6)) }
-            }
+        let hrRise = (pulseAvail && hrNow != nil && baselineBPM != nil)
+            ? Self.clamp((hrNow! - baselineBPM!) / 8, -1, 1) : 0
+        let align: Double
+        switch state.intent {
+        case .focus: // calm-alert, eyes open
+            align = Self.clamp(0.4 * (1 - 2 * abs(arousal)) + 0.3 * eyeOpen
+                               - 0.5 * drowsiness - 0.2 * restlessness, -1, 1)
+        case .energize, .joy: // arousal up, eyes open
+            align = Self.clamp(0.5 * arousal + 0.3 * eyeOpen + 0.2 * hrRise, -1, 1)
+        default: // relax family: arousal down, restlessness down, coherence up
+            align = Self.clamp(-0.5 * arousal - 0.3 * restlessness + 0.6 * coherence - 0.2, -1, 1)
         }
-        let align = terms.isEmpty ? 0
-            : Self.clamp(terms.reduce(0) { $0 + $1.v * $1.w } / terms.reduce(0) { $0 + $1.w }, -1, 1)
 
-        // confidence: each signal contributes only when present; absent signals weigh 0.
-        let confidence = Self.clamp(0.4 * (pulseAvail ? state.pulse.quality : 0)
-                                    + 0.3 * (eyesAvail ? state.eyes.quality : 0)
-                                    + (touchActive ? 0.3 : 0), 0, 1)
+        let confidence = Self.clamp(0.4 * state.pulse.quality + 0.3 * state.eyes.quality
+                                    + (fingersNow ? 0.3 : 0), 0, 1)
 
         var b = BodyState()
         b.arousal = arousal

@@ -3,14 +3,14 @@
 The Tuner writes `state.tuner` only. It reads `state.phase`, `state.elapsed` and the fused
 `state.pulse` (beat times + quality).
 
-## Timeline (v3: 3-minute session, SessionTimeline 20/160/180 s; breathing = elapsed 20–160 s)
+## Timeline (breathing = elapsed 30–270 s)
 
-- 3 trials of ~35 s each, starting at elapsed 20 s: trial *i* spans `[20 + 35i, 20 + 35(i+1))`
-  → [20,55), [55,90), [90,125).
-- The first ~8 s of each trial are ignored for scoring: scoring window of trial *i* is
-  `[20 + 35i + 8, 20 + 35(i+1))`.
-- At elapsed 125 s (after the 3rd trial) the Tuner **keeps the best-scoring preset** for the
-  rest of breathing and through closing (until 180 s).
+- 4 trials of ~50 s each, starting at elapsed 30 s: trial *i* spans `[30 + 50i, 30 + 50(i+1))`
+  → [30,80), [80,130), [130,180), [180,230).
+- The first ~10 s of each trial are ignored for scoring: scoring window of trial *i* is
+  `[30 + 50i + 10, 30 + 50(i+1))`.
+- At elapsed 230 s (after the 4th trial) the Tuner **keeps the best-scoring preset** for the
+  remaining ~40 s of breathing and through closing (until 300 s).
 
 ## Trial order (C2)
 
@@ -21,24 +21,24 @@ Shuffled per session, but **starting with the best-known preset when history exi
 
 - Quality gate: a tick is usable when `pulse.quality >= 0.3`. If fewer than 50 % of the ticks in
   the scoring window are usable, the trial is **unscored (NaN)** and can never win.
-- Score = `CalmScore.trialScore(beatTimes:from:to:breathPeriod:cycleOrigin:sessionTrend:)` over
-  the scoring window, with the **live breath period** (`60 / breath.breathsPerMinute`, cycles
-  aligned to breathing start = `SessionTimeline.calibrateEnd`) and `sessionTrend` = `hrSlope`
-  over the breathing period so far (C2 detrending, see docs/calm-score.md).
+- Score = `CalmScore.trialScore(beatTimes:from:to:sessionTrend:)` over the scoring window, with
+  `sessionTrend` = `CalmScore.hrSlope` over the breathing period so far (C2 detrending, see
+  docs/calm-score.md).
 - `state.tuner.scores[preset]` is set to the score (NaN while untried/unscored).
-- Energise (no RSA measured): trials still rotate for visual variety, but are never scored and
-  never persisted.
 
 ## Crossfades (C1)
 
 Every preset switch sets `tuner.previousPreset = old`, `tuner.activePreset = new`,
-`tuner.blend = 0`, and `blend` ramps 0→1 linearly over ~6 s; then `previousPreset` is cleared.
+`tuner.blend = 0`, and `blend` ramps 0→1 linearly over ~8 s; then `previousPreset` is cleared.
 `blend = 1` means fully on `activePreset`.
 
-## Status (v3: no user-facing text)
+## Status text (UI fades it; changes are rare)
 
-`statusText` is **always ""** (Kuba: "trying a variation" reads like an internal AI message).
-The `status` enum (`.idle`/`.trying`/`.keeping`) still updates for the debug panel.
+- `""` during calibration/idle (and reset).
+- `"trying a variation…"` while a trial runs (status `.trying`).
+- At settle (elapsed 230 s), status `.keeping` and:
+  - `"keeping this, you're settling."` if the winning preset's score beat the first trial's score;
+  - `"keeping this one"` otherwise (honest: nothing improved).
 
 ## Persistence (UserDefaults, prefix `settle.tuner.`)
 

@@ -2,15 +2,14 @@ import Foundation
 import SettleCore
 
 /// Breath guide (S4): walks a `BreathPattern` (inhale / topUp / holdIn / exhale / holdOut)
-/// with smooth cosine easing.
+/// with smooth cosine easing. Pure function of time.
 ///
-/// A pacer holds segments (the chapters of a program); each segment has a start and end
-/// pattern interpolated by progress at each CYCLE START, so the breath evolves a little
-/// every cycle. The Director's `Adaptation` (docs/adaptive.md) is applied the same way:
-/// each cycle's pattern is frozen when the cycle starts, so pattern changes — chapter
-/// evolution AND adaptation — only take effect at cycle ends, where the phase is 0.
-/// The phase therefore never jumps.
-public final class BreathPacer {
+/// A pacer can hold several segments (the chapters of a program). Each segment has a
+/// start and end pattern, interpolated by progress at each CYCLE START, so the breath
+/// evolves a little every cycle. Cycle start times are tracked exactly (each cycle starts
+/// when the previous one ends), so a pattern change only takes effect at the end of the
+/// current cycle — where the breath phase is 0 — and the phase never jumps.
+public struct BreathPacer: Sendable, Equatable {
 
     public struct Segment: Sendable, Equatable {
         public var start: TimeInterval
@@ -28,20 +27,6 @@ public final class BreathPacer {
     }
 
     public var segments: [Segment]
-
-    /// When set, this provider decides the (pre-adaptation) pattern for a cycle starting
-    /// at `t` — used by SessionController for world-driven chapters (docs/pivot.md),
-    /// where chapter boundaries are dynamic. When nil, segments are used.
-    public var patternProvider: ((TimeInterval) -> BreathPattern)?
-
-    /// Computed cycle chain. Cycles are only ever appended (never recomputed), so a cycle
-    /// keeps the pattern it started with even if segments/adaptation change later.
-    private struct Cycle {
-        let start: TimeInterval
-        let pattern: BreathPattern
-        let index: Int
-    }
-    private var cycles: [Cycle] = []
 
     /// Single-pattern pacer (default: 4 s in, 6 s out = 6 breaths/min).
     public init(_ pattern: BreathPattern = .box(4, 0, 6, 0)) {
@@ -62,21 +47,14 @@ public final class BreathPacer {
 
     /// Pacer for a whole program: one segment per chapter (chapter end = next chapter
     /// start, or the session close for the last one).
-    public convenience init(program: SessionProgram) {
-        self.init(segments: BreathPacer.segments(of: program.chapters))
-    }
-
-    /// Segments for a chapter list (shared with SessionController's effective schedule).
-    public static func segments(of chapters: [ProgramChapter]) -> [Segment] {
-        let n = chapters.count
-        return chapters.enumerated().map { i, ch -> Segment in
-            let end = i + 1 < n ? chapters[i + 1].start : SessionTimeline.closeEnd
+    public init(program: SessionProgram) {
+        let n = program.chapters.count
+        let segs = program.chapters.enumerated().map { i, ch -> Segment in
+            let end = i + 1 < n ? program.chapters[i + 1].start : SessionTimeline.closeEnd
             return Segment(start: ch.start, end: end, pattern: ch.pattern, endPattern: ch.endPattern)
         }
+        self.init(segments: segs)
     }
-
-    /// Forget the computed cycle chain (new session / new program). Segments are kept.
-    public func resetCycles() { cycles = [] }
 
     /// Period of the first segment (kept for compatibility; cycles are NOT assumed fixed).
     public var period: Double { segments[0].pattern.period }
@@ -91,10 +69,9 @@ public final class BreathPacer {
     /// Pattern of the segment at `t`, without evolution.
     public func pattern(at t: TimeInterval) -> BreathPattern { segment(at: t).pattern }
 
-    /// Pattern for a cycle STARTING at `t`: the provider's pattern if set, else the
-    /// segment's start/end patterns interpolated by progress through the segment.
+    /// Pattern for a cycle STARTING at `t`: the segment's start/end patterns interpolated
+    /// by progress through the segment. This is what makes the breath evolve every cycle.
     public func patternForCycle(at t: TimeInterval) -> BreathPattern {
-        if let provider = patternProvider { return provider(t) }
         let seg = segment(at: t)
         if let ep = seg.endPattern, seg.end.isFinite, seg.end > seg.start {
             let p = min(max((t - seg.start) / (seg.end - seg.start), 0), 1)
@@ -103,36 +80,29 @@ public final class BreathPacer {
         return seg.pattern
     }
 
-    /// The cycle containing `t`. The chain is extended with `adapt` applied at each new
-    /// cycle start; already-computed cycles keep their frozen pattern (seamless switches).
-    private func cycle(containing t: TimeInterval, adapt: Adaptation) -> (start: TimeInterval, pattern: BreathPattern, index: Int) {
+    /// Walk cycles from time 0. Each cycle starts at the previous cycle's end and uses the
+    /// (evolved) pattern at its start, so a change only lands on a cycle boundary (phase 0
+    /// there) — seamless. Returns the cycle containing `t`.
+    public func cycleInfo(at t: TimeInterval) -> (start: TimeInterval, pattern: BreathPattern, index: Int) {
         if t < 0 {
             // Before breathing started: count backwards with the first pattern.
             let p = segments[0].pattern.period
             let k = Int(floor(t / p))
             return (Double(k) * p, segments[0].pattern, k)
         }
-        while cycles.isEmpty || cycles.last!.start + cycles.last!.pattern.period <= t {
-            let start = cycles.isEmpty ? 0.0 : cycles.last!.start + cycles.last!.pattern.period
-            let pat = patternForCycle(at: start)
-                .adapted(exhaleExtra: adapt.exhaleExtra, holdExtra: adapt.holdExtra, paceScale: adapt.paceScale)
-            cycles.append(Cycle(start: start, pattern: pat, index: cycles.count))
-            if cycles.count > 100_000 { break }
+        var start = 0.0
+        var idx = 0
+        while idx < 1_000_000 {
+            let p = patternForCycle(at: start)
+            let end = start + p.period
+            if t < end { return (start, p, idx) }
+            start = end
+            idx += 1
         }
-        for c in cycles where t >= c.start && t < c.start + c.pattern.period {
-            return (c.start, c.pattern, c.index)
-        }
-        let last = cycles.last!
-        return (last.start, last.pattern, last.index)
+        return (start, patternForCycle(at: start), idx)
     }
 
-    public func cycleInfo(at t: TimeInterval, adapt: Adaptation = Adaptation()) -> (start: TimeInterval, pattern: BreathPattern, index: Int) {
-        cycle(containing: t, adapt: adapt)
-    }
-
-    public func cycleIndex(at t: TimeInterval, adapt: Adaptation = Adaptation()) -> Int {
-        cycle(containing: t, adapt: adapt).index
-    }
+    public func cycleIndex(at t: TimeInterval) -> Int { cycleInfo(at: t).index }
 
     /// Where we are inside the breath right now.
     public struct StepInfo: Sendable, Equatable {
@@ -145,12 +115,10 @@ public final class BreathPacer {
         public var pattern: BreathPattern
         /// True when this inhale is followed by a topUp (sigh): it eases 0→0.8, not 0→1.
         public var sighInhale: Bool
-        /// Real length of the current step in seconds (holds included).
-        public var seconds: Double = 0
     }
 
-    public func stepInfo(at t: TimeInterval, adapt: Adaptation = Adaptation()) -> StepInfo {
-        let c = cycle(containing: t, adapt: adapt)
+    public func stepInfo(at t: TimeInterval) -> StepInfo {
+        let c = cycleInfo(at: t)
         let local = max(0, t - c.start)
         var acc = 0.0
         for (i, s) in c.pattern.steps.enumerated() {
@@ -159,7 +127,7 @@ public final class BreathPacer {
                 let next = c.pattern.steps.indices.contains(i + 1) ? c.pattern.steps[i + 1].step : nil
                 return StepInfo(step: s.step, progress: min(max(progress, 0), 1), cycle: c.index,
                                 cycleStart: c.start, pattern: c.pattern,
-                                sighInhale: s.step == .inhale && next == .topUp, seconds: s.seconds)
+                                sighInhale: s.step == .inhale && next == .topUp)
             }
             acc += s.seconds
         }
@@ -170,8 +138,8 @@ public final class BreathPacer {
 
     /// `t` = seconds on the pacer's clock (session elapsed for a program pacer).
     /// Phase starts at 0 (empty), rises first, and returns to 0 at each cycle end.
-    public func state(at t: TimeInterval, adapt: Adaptation = Adaptation()) -> BreathState {
-        let i = stepInfo(at: t, adapt: adapt)
+    public func state(at t: TimeInterval) -> BreathState {
+        let i = stepInfo(at: t)
         let phase: Double
         switch i.step {
         case .inhale:   phase = i.sighInhale ? 0.8 * Self.ease(i.progress) : Self.ease(i.progress)

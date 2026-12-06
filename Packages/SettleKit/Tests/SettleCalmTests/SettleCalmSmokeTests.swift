@@ -127,8 +127,8 @@ final class SettleCalmTests: XCTestCase {
         let be = SessionTimeline.breatheEnd
         let beats = makeBeats(from: 0, to: dur, base: { 72 - 6 * ($0 / dur) }, rsaAmp: 4, origin: bs)
         let s = CalmScore.sessionSummary(beatTimes: beats, duration: dur)
-        XCTAssertEqual(s.startBPM, 72 - 6 * ((bs + 15) / dur), accuracy: 0.6) // mean over [bs, bs+30]
-        XCTAssertEqual(s.endBPM, 72 - 6 * ((be - 15) / dur), accuracy: 0.6) // mean over [be-30, be]
+        XCTAssertEqual(s.startBPM, 72 - 6 * ((bs + 20) / dur), accuracy: 0.6) // mean over [bs, bs+40]
+        XCTAssertEqual(s.endBPM, 72 - 6 * (((be - 20) + be) / 2 / dur), accuracy: 0.6) // mean over [be-40, be]
         XCTAssertEqual(s.startRSA, 8.0, accuracy: 0.8)
         XCTAssertEqual(s.endRSA, 8.0, accuracy: 0.8)
         XCTAssertEqual(s.duration, dur)

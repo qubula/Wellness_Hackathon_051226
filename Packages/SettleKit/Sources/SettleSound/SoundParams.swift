@@ -44,34 +44,39 @@ struct SoundParams: Equatable, Sendable {
     var soundBrightnessOffset: Double = 0
     /// Body label == .drowsy (Focus/Energise get an awakening shimmer layer).
     var bodyDrowsy: Bool = false
-    /// Current world index (0/1/2, 3 = landing). Drives world layer scaling + unlock swell.
-    var worldIndex: Int = 0
-    /// User's own breath measured through the fingers (docs/pivot.md): couples the pad swell.
-    var breathInputLevel: Double = 0
-    var breathInputActive: Bool = false
 }
 
-/// Lock-free single-writer / single-reader parameter block.
+/// Lock-free single-writer / single-reader parameter block (seqlock).
 /// The main actor (`tick`) is the only writer; the audio render callback only reads via `load()`.
-///
-/// DECISION: double-buffered with a `Synchronization.Atomic<UInt64>` index (stdlib, macOS 15+,
-/// no third-party dep). The writer fills the inactive slot and publishes it with a release
-/// store; the reader acquire-loads the index and copies the active slot. Acquire/release
-/// ordering guarantees the slot copy is never observed half-written, and neither side ever
-/// locks or allocates in the render callback.
 final class ParamBlock {
-    private let index = Atomic<UInt64>(0)
-    private var slots: (SoundParams, SoundParams) = (SoundParams(), SoundParams())
+    // DECISION: Swift 5 language mode has no stdlib atomics other than `Synchronization.Atomic`
+    // (macOS 15+, part of the stdlib, no third-party dep), so the seq counter is an Atomic<UInt64>
+    // with sequentially-consistent ordering. That gives the seqlock real acquire/release
+    // semantics: the writer's struct copy cannot be reordered across the counter stores, and the
+    // reader's copy cannot be reordered across the counter loads. The value itself stays a plain
+    // var — it is only ever touched between the two counter updates.
+    private let seq = Atomic<UInt64>(0)
+    private var value = SoundParams()
 
     func store(_ newValue: SoundParams) {
-        let i = index.load(ordering: .relaxed)
-        if i % 2 == 0 { slots.1 = newValue } else { slots.0 = newValue }
-        index.store(i &+ 1, ordering: .releasing)
+        seq.store(seq.load(ordering: .sequentiallyConsistent) &+ 1, ordering: .sequentiallyConsistent) // odd → write in progress
+        value = newValue
+        seq.store(seq.load(ordering: .sequentiallyConsistent) &+ 1, ordering: .sequentiallyConsistent) // even → stable snapshot
     }
 
     /// Tear-free read for the render thread. Never locks, never allocates.
     func load() -> SoundParams {
-        let i = index.load(ordering: .acquiring)
-        return i % 2 == 0 ? slots.0 : slots.1
+        // The writer writes at 60 Hz and each write is a ~100 ns struct copy, so the reader
+        // practically never retries more than once. The retry cap bounds worst-case work in the
+        // render callback; giving up would at worst mix two param sets for one 3 ms block,
+        // which is inaudible.
+        var tries = 0
+        while true {
+            let s1 = seq.load(ordering: .sequentiallyConsistent)
+            let v = value
+            if s1 == seq.load(ordering: .sequentiallyConsistent) && (s1 & 1) == 0 { return v }
+            tries += 1
+            if tries >= 64 { return v }
+        }
     }
 }

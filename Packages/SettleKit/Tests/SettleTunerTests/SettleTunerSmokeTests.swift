@@ -148,7 +148,7 @@ final class SettleTunerTests: XCTestCase {
         let rsa: (Int) -> Double = { $0 == 1 ? 9 : ($0 == 2 ? 4 : 1) }
         let quality: (TimeInterval) -> Double = {
             let w = SessionTimeline.calibrateEnd + 35 + Tuner.trialSkip // trial 1 scoring window start
-            return ($0 >= w && $0 < w + Tuner.trialDuration - Tuner.trialSkip) ? 0.1 : 0.9
+            return ($0 >= w && $0 < w + 27) ? 0.1 : 0.9
         }
         let samples = runSession(tuner: tuner, state: state, rsaForPreset: rsa, quality: quality)
 
@@ -261,14 +261,14 @@ final class SettleTunerTests: XCTestCase {
 
     // MARK: - Variable breath period (per-program patterns)
 
-    func testSessionWith12sBreathPeriod() {
+    func testSessionWith13sBreathPeriod() {
         let tuner = Tuner(userDefaults: freshUD())
         tuner.fixedOrder = [0, 1, 2]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
-        // 12 s breath cycles (variable period); preset 2 has the biggest RSA (±4 bpm at 1/12 Hz).
+        // 13 s breath cycles; preset 2 has the biggest RSA (±4 bpm at 1/13 Hz).
         let samples = runSession(tuner: tuner, state: state, rsaForPreset: { $0 == 2 ? 4 : 1 },
-                                 breathPeriod: 12)
+                                 breathPeriod: 13)
         XCTAssertEqual(state.tuner.activePreset, 2)
         XCTAssertGreaterThan(state.tuner.scores[2], state.tuner.scores[0])
         XCTAssertEqual(distinctTexts(samples), [""]) // v3: statusText always ""

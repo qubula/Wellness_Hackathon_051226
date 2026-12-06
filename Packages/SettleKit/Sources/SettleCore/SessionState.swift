@@ -20,9 +20,6 @@ public final class SessionState {
     public var eyes = EyeReading()
     public var body = BodyState()
     public var adapt = Adaptation()
-    /// Pivot C: breath measured through the fingers, and the body-gated worlds.
-    public var breathInput = BreathInput()
-    public var world = WorldState()
 
     /// What the user needs before the session (intent picker). Drives Presets.select(intent:).
     public var intent: SessionIntent = .calm

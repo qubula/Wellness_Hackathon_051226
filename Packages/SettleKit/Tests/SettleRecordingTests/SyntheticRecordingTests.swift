@@ -72,8 +72,8 @@ final class SyntheticRecordingTests: XCTestCase {
         // The written file round-trips and replays through the player within 3 bpm.
         let back = try RecordingStore.decode(try Data(contentsOf: outURL))
         XCTAssertEqual(back, rec)
-        XCTAssertEqual(back.cameraSamples.count, Int(SessionTimeline.closeEnd * 30))
-        XCTAssertEqual(back.timeline.first(where: { $0.t >= SessionTimeline.calibrateEnd + 90 })?.tuner.status, .keeping)
+        XCTAssertEqual(back.cameraSamples.count, 5400)
+        XCTAssertEqual(back.timeline.first(where: { $0.t >= SessionTimeline.calibrateEnd + 105 })?.tuner.status, .keeping)
 
         let state = SessionState()
         let live = LiveClock()

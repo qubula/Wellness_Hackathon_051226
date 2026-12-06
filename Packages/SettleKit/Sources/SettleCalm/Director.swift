@@ -16,8 +16,6 @@ public final class Director: SessionModule {
     public static let nudgeSeconds: TimeInterval = 6
     public static let alignHoldThreshold: Double = 0.3
     public static let persistAlignThreshold: Double = 0.2
-    /// Below this body confidence the Director does not act at all (audit fix).
-    public static let minConfidence: Double = 0.35
     static let udPrefix = "settle.adapt."
 
     private let ud: UserDefaults
@@ -64,8 +62,6 @@ public final class Director: SessionModule {
     private func decide(state: SessionState) {
         let body = state.body
         guard body.baselineReady else { return }
-        // Audit fix: never act on a low-confidence body state (missing signals) — log nothing.
-        guard body.confidence >= Self.minConfidence else { return }
         guard state.elapsed - lastChange >= Self.minChangeInterval else { return }
 
         let intent = state.intent

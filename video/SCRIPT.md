@@ -1,7 +1,5 @@
 # Settle — pitch video script
 
-> **Status (repo formatting pass, 16:30):** draft written 12:15 against the v1 experience (5-minute session, colour-preset tuner lines like "trying a variation…"). The shipped product is v3 + adaptive loop: 3-minute sessions, 7 goal programs, body-state director (see `docs/experience.md`, `docs/adaptive.md`, and the screenshots in `docs/media/`). Rewrite S03–S07 against the real v3 screens before production; the honesty/wording rules below still apply.
-
 - **Target runtime:** 2:30 (hard max 3:00). **Scenes:** 12.
 - **VO:** calm, short sentences, ~130 words/min. **Total VO: 252 words** (~1:56 of speech inside 2:30, leaving room to breathe).
 - **Honesty rule (BRIEF §9):** everything shown as live footage is real screen capture of the app (`rec/…`). Anything not shipped live is a VISION scene and is labelled on screen "where this goes next" (S10–S11).

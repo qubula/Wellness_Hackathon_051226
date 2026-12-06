@@ -1,5 +1,4 @@
 import Foundation
-import AppKit
 import Observation
 import SettleCore
 import SettleSession
@@ -24,11 +23,6 @@ final class AppModel {
     @ObservationIgnored let coherence = CoherenceMeter()
     @ObservationIgnored let bodyEstimator = BodyStateEstimator()
     @ObservationIgnored let director = Director()
-    @ObservationIgnored let worlds = WorldDirector()
-    @ObservationIgnored let breathInput = BreathInputTracker()
-    @ObservationIgnored let storyRecorder = SessionStoryRecorder()
-    /// The Wrapped-style recap for the last session.
-    var storyCards: [StoryCard] = []
     @ObservationIgnored let beatLog = BeatLog()
     @ObservationIgnored let tuner = Tuner()
     @ObservationIgnored let recorder = SessionRecorder()
@@ -37,23 +31,16 @@ final class AppModel {
     @ObservationIgnored let autoStart = AutoStart()
     @ObservationIgnored var replay: ReplayPlayer!
     let health = HealthMonitor()
-    /// Onboarding step: false = "what do you need?" (fingers ignored), true = "rest two fingers".
-    var readyToStart = false
-    @ObservationIgnored let nudge = BreakNudge()
 
     init() {
         controller = SessionController(state: state)
         // Order matters: sensors → fusion → tuner → recorder → outputs.
         controller.add(trackpad)
-        breathInput.attach(to: trackpad)
-        controller.add(breathInput)
         controller.add(camera)
         controller.add(fusion)
         controller.add(coherence)
         controller.add(bodyEstimator)
         controller.add(director)
-        controller.add(worlds)
-        controller.add(storyRecorder)
         controller.add(beatLog)
         controller.add(tuner)
         replay = ReplayPlayer(state: state, clock: controller.clock)
@@ -68,31 +55,18 @@ final class AppModel {
         replay.requestSessionStart = { [weak self] in self?.controller.startSession() }
         replay.onFinished = { [weak self] in self?.endReplay() }
         autoStart.onStart = { [weak self] in self?.start() }
-        autoStart.canStart = { [weak self] in self?.readyToStart ?? false }
         // DECISION: the call site passes the BeatLog (capture list, no retain cycle) — this is
         // the one line outside makeSummary that had to change so makeSummary can read the log.
-        controller.onFinish = { [weak self, beatLog] state in
-            let summary = AppModel.makeSummary(state, beatLog: beatLog)
-            state.summary = summary
-            self?.storyCards = self?.storyRecorder.story(intent: state.intent, summary: summary) ?? []
+        controller.onFinish = { [beatLog] state in
+            state.summary = AppModel.makeSummary(state, beatLog: beatLog)
         }
-        if !SnapshotRunner.isActive {
-            controller.boot()
-            nudge.onStart = { [weak self] in
-                NSApp.activate(ignoringOtherApps: true)
-                NSApp.windows.first?.makeKeyAndOrderFront(nil)
-                // Open on step 1 (what do you need?) so the user chooses first.
-                if self?.state.phase == .summary { self?.reset() }
-            }
-            nudge.begin()
-        }   // snapshots: no sensors, no sound
+        if !SnapshotRunner.isActive { controller.boot() }   // snapshots: no sensors, no sound
         // Launch with `--test-panel` to open the test panel immediately.
         if CommandLine.arguments.contains("--test-panel") { state.debugVisible = true }
         if CommandLine.arguments.contains("--auto-start") { start() }
     }
 
     func start() {
-        readyToStart = false
         controller.startSession(program: SessionProgram.forIntent(state.intent))
     }
 
@@ -103,7 +77,6 @@ final class AppModel {
         Presets.select(intent: intent, activeIndex: state.tuner.activePreset)
         state.intent = intent
         state.tuner.activePreset = 0
-        readyToStart = true
         ThemeAnimator.shared.set(intent)
     }
 
@@ -117,7 +90,6 @@ final class AppModel {
     }
 
     func reset() {
-        readyToStart = false
         controller.reset()
     }
 
@@ -187,14 +159,12 @@ final class AppModel {
 @MainActor
 final class AutoStart: SessionModule {
     var onStart: (() -> Void)?
-    /// Fingers only start a session once the user has chosen what they need (onboarding step 2).
-    var canStart: () -> Bool = { true }
     private var downSince: TimeInterval?
 
     func start(state: SessionState, clock: SessionClock) {}
 
     func tick(state: SessionState) {
-        guard state.phase == .idle, canStart() else { downSince = nil; return }
+        guard state.phase == .idle else { downSince = nil; return }
         if state.touch.fingersDown {
             if downSince == nil { downSince = state.now }
             if let since = downSince, state.now - since > 1.0 {
