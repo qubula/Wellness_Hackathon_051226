@@ -44,6 +44,7 @@ Flow: Ideas → (Questions, only if unclear) → To build → Building now → B
 
 ## Built
 
+- Cleanup (6 Dec): 6.9 GB of outdated renders, preview stills, logo drafts, build caches and duplicate frames moved to `~/orca/workspaces/Wellness_Hackathon/_to-delete/` (README inside lists what each folder is). Safe to delete. Kept: the 4 final-format videos (BreakAd, BreakAd-simple, SettleAdStickies, SettleAdSpotlight), all source, the app frames and sounds needed to re-render. Verified that the videos still render.
 - New file `albacore/video/out/BreakAd-simple.mp4`: same ad, but the end is a plain black screen with one centred line, "Insert a <br /> into your day.", with no logo and no subline. `BreakAd.mp4` is unchanged.
 - Ad: what Break is, as three text cards (one thing at a time, over the blurred desktop, each held long enough to read: 4.2 / 3.7 / 2.9 s): "Break reads your heart and your touch through your camera and trackpad." → "Then it builds a short meditation made just for you." → "From calm to energised in two minutes." Re-rendered `BreakAd.mp4`.
 - Ad fix: removed the half-window zooms (the window was cropped at ~110 %). The camera now only shows the whole Settle window, except the deliberate deep zoom on the BPM. The close line is now "Insert a <br /> into your day." Re-rendered `albacore/video/out/BreakAd.mp4`.
