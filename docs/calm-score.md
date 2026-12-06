@@ -11,9 +11,8 @@ Intervals outside 0.2–3.0 s (20–300 bpm) are treated as artifacts and skippe
 
 ## RSA amplitude (the main calm signal)
 
-Per breath cycle (length `breathPeriod`, cycles aligned to `cycleOrigin` — pass the breathing
-start, 30 s; the default 0 is only equivalent while the period divides 30, e.g. a fixed 10 s
-period):
+Per breath cycle (period 10 s = 4 s in / 6 s out, cycles aligned to breathing start; since
+breathing starts at elapsed 30 s and 30 is a multiple of 10, aligning to 0 is identical):
 
 ```
 rsaAmplitude = mean over cycles C fully inside [from, to] of ( max(instHR in C) - min(instHR in C) )
@@ -50,9 +49,9 @@ score = rsaAmplitude(from, to)
 
 ## Session summary (before/after, C6)
 
-`sessionSummary(beatTimes:duration:)` (defaults from `SessionTimeline`, v3 3-minute session):
+`sessionSummary(beatTimes:breathingStart:breathingEnd:duration:)`:
 
-- `startBPM` / `startRSA` from the first ~40 s of breathing `[calibrateEnd, calibrateEnd+40]`
-- `endBPM` / `endRSA` from the last ~40 s before breathing ends `[breatheEnd-40, breatheEnd]`
-- plus `breathsTaken` (cycles elapsed in the breathing window), `peakBPM` (max instantaneous HR
-  while breathing) and `measuredRSA` (false for Energise).
+- `startBPM` / `startRSA` from the first ~60 s of breathing `[30, 90]`
+- `endBPM` / `endRSA` from the last ~60 s before breathing ends `[210, 270]`
+
+(missing values become 0; the app only shows the graphic when beats exist.)

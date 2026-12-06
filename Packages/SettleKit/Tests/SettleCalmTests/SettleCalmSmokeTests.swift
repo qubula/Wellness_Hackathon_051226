@@ -61,12 +61,10 @@ final class SettleCalmTests: XCTestCase {
     }
 
     func testRSACyclesAlignedToBreathingStart() {
-        // Breathing starts at SessionTimeline.calibrateEnd; with a 10 s period, aligning to 0
-        // is identical (calibrateEnd is a multiple of 10 only by coincidence — use the real origin).
-        let origin = SessionTimeline.calibrateEnd
-        let beats = makeBeats(from: 0, to: 130, base: { _ in 70 }, rsaAmp: 4, origin: origin)
-        let a = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: 10, cycleOrigin: 0, from: origin, to: 130)
-        let b = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: 10, cycleOrigin: origin, from: origin, to: 130)
+        // Breathing starts at elapsed 30; 30 is a multiple of 10, so alignment is identical.
+        let beats = makeBeats(from: 0, to: 130, base: { _ in 70 }, rsaAmp: 4, origin: 30)
+        let a = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: 10, cycleOrigin: 0, from: 30, to: 130)
+        let b = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: 10, cycleOrigin: 30, from: 30, to: 130)
         XCTAssertEqual(a, b)
     }
 
@@ -121,54 +119,13 @@ final class SettleCalmTests: XCTestCase {
     // MARK: - session summary
 
     func testSessionSummary() {
-        // 3-min session (v3): HR 72 -> 66 bpm overall, RSA ±4 aligned to breathing start.
-        let dur = SessionTimeline.closeEnd
-        let bs = SessionTimeline.calibrateEnd
-        let be = SessionTimeline.breatheEnd
-        let beats = makeBeats(from: 0, to: dur, base: { 72 - 6 * ($0 / dur) }, rsaAmp: 4, origin: bs)
-        let s = CalmScore.sessionSummary(beatTimes: beats, duration: dur)
-        XCTAssertEqual(s.startBPM, 72 - 6 * ((bs + 15) / dur), accuracy: 0.6) // mean over [bs, bs+30]
-        XCTAssertEqual(s.endBPM, 72 - 6 * ((be - 15) / dur), accuracy: 0.6) // mean over [be-30, be]
+        // 5-min session: HR 72 -> 66 bpm overall, RSA ±4 aligned to breathing (origin 30).
+        let beats = makeBeats(from: 0, to: 300, base: { 72 - 6 * ($0 / 300) }, rsaAmp: 4, origin: 30)
+        let s = CalmScore.sessionSummary(beatTimes: beats, breathingStart: 30, breathingEnd: 270, duration: 300)
+        XCTAssertEqual(s.startBPM, 70.8, accuracy: 0.6)  // mean over [30, 90]
+        XCTAssertEqual(s.endBPM, 67.2, accuracy: 0.6)    // mean over [210, 270]
         XCTAssertEqual(s.startRSA, 8.0, accuracy: 0.8)
         XCTAssertEqual(s.endRSA, 8.0, accuracy: 0.8)
-        XCTAssertEqual(s.duration, dur)
-    }
-
-    // MARK: - Variable breath period (per-program patterns)
-
-    func testRSAWith13sPeriodAlignedToBreathingStart() {
-        // 13 s cycles aligned to breathing start, RSA ±6 -> peak-to-trough ~12 bpm.
-        let origin = SessionTimeline.calibrateEnd
-        let beats = makeBeats(from: 0, to: 120, base: { _ in 70 }, rsaAmp: 6, origin: origin, period: 13)
-        let rsa = CalmScore.rsaAmplitude(beatTimes: beats, breathPeriod: 13, cycleOrigin: origin,
-                                         from: origin, to: origin + 26)
-        XCTAssertNotNil(rsa)
-        XCTAssertEqual(rsa!, 12.0, accuracy: 1.2) // within 10%
-    }
-
-    func testTrialScoreWithVariablePeriod() {
-        let origin = SessionTimeline.calibrateEnd
-        let beats = makeBeats(from: 0, to: 120, base: { _ in 70 }, rsaAmp: 6, origin: origin, period: 13)
-        let high = CalmScore.trialScore(beatTimes: beats, from: origin + 13, to: origin + 52, breathPeriod: 13,
-                                        cycleOrigin: origin, sessionTrend: 0)!
-        let low = CalmScore.trialScore(beatTimes: makeBeats(from: 0, to: 120, base: { _ in 70 },
-                                                            rsaAmp: 1, origin: origin, period: 13),
-                                       from: origin + 13, to: origin + 52, breathPeriod: 13, cycleOrigin: origin, sessionTrend: 0)!
-        XCTAssertGreaterThan(high, low + 8)
-    }
-
-    func testSessionSummaryNewFields() {
-        let dur = SessionTimeline.closeEnd
-        let bs = SessionTimeline.calibrateEnd
-        let be = SessionTimeline.breatheEnd
-        let beats = makeBeats(from: 0, to: dur, base: { 72 - 6 * ($0 / dur) }, rsaAmp: 4, origin: bs)
-        let s = CalmScore.sessionSummary(beatTimes: beats, duration: dur, breathPeriod: 10, measuredRSA: false)
-        XCTAssertEqual(s.breathsTaken, Int((be - bs) / 10)) // 14 cycles in [20, 160]
-        XCTAssertEqual(s.peakBPM, 76.0, accuracy: 1.0) // 72 base + 4 RSA
-        XCTAssertFalse(s.measuredRSA)
-        // Defaults keep old callers compiling: measuredRSA defaults to true, breathsTaken computed.
-        let d = CalmScore.sessionSummary(beatTimes: beats, duration: dur, breathPeriod: 10)
-        XCTAssertTrue(d.measuredRSA)
-        XCTAssertEqual(d.breathsTaken, Int((be - bs) / 10))
+        XCTAssertEqual(s.duration, 300)
     }
 }

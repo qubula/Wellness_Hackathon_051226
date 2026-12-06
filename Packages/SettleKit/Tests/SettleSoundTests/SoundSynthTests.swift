@@ -114,10 +114,6 @@ final class SoundSynthTests: XCTestCase {
                 p.bpm = nil
                 p.bellsA = bells
                 p.bellsB = bells
-                p.intent = .joy          // joy: full bell layer
-                p.chapter = 2
-                p.intensity = 1
-                p.visualEnergy = 0.7
                 let inhaling = t < 1.0
                 p.isInhaling = inhaling
                 p.breathPhase = inhaling ? min(1, t) : 0.99
@@ -127,7 +123,7 @@ final class SoundSynthTests: XCTestCase {
         let noBells = run(bells: 0.0)
         let a = rms(withBells, from: Int(1.02 * sr), to: Int(1.3 * sr))
         let b = rms(noBells, from: Int(1.02 * sr), to: Int(1.3 * sr))
-        XCTAssertGreaterThan(a, b * 1.004, "bell partials add energy right after the top of the in-breath")
+        XCTAssertGreaterThan(a, b + 0.002, "bell partials add energy right after the top of the in-breath")
     }
 
     /// All pad fundamentals must stay ≥ 150 Hz (C9): highest chord ratio is 2.25 × baseHz,

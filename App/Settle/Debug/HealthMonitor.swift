@@ -33,17 +33,12 @@ final class HealthMonitor: SessionModule {
     @ObservationIgnored private var windowStart = ProcessInfo.processInfo.systemUptime
 
     @ObservationIgnored private weak var trackpad: TrackpadSensor?
-    /// For the live pulse view in the test panel.
-    @ObservationIgnored private(set) weak var camera: CameraPulse?
-    /// Last ~8 s of trackpad pressure (session-clock t, normalised p) for the test panel.
-    @ObservationIgnored private(set) var pressureTrace: [(t: Double, p: Double)] = []
     @ObservationIgnored private weak var sound: SoundEngine?
     @ObservationIgnored private weak var recorder: SessionRecorder?
 
     /// Chains onto the existing raw-sample hooks (the recorder's stay intact).
     func attach(camera: CameraPulse, trackpad: TrackpadSensor, sound: SoundEngine, recorder: SessionRecorder) {
         self.trackpad = trackpad
-        self.camera = camera
         self.sound = sound
         self.recorder = recorder
         let prevCam = camera.onRawSample
@@ -58,11 +53,6 @@ final class HealthMonitor: SessionModule {
             prevPad?(s)
             self?.trackpadCount += 1
             self?.pressure = s.pressure
-            guard let self else { return }
-            self.pressureTrace.append((s.t, s.pressureNorm))
-            if let last = self.pressureTrace.last?.t, let first = self.pressureTrace.first?.t, last - first > 9 {
-                self.pressureTrace.removeFirst(min(self.pressureTrace.count, 64))
-            }
         }
     }
 
@@ -105,7 +95,7 @@ final class HealthMonitor: SessionModule {
             "trackpadListening": trackpadListening, "trackpadRate": trackpadRate, "fingers": s.touch.fingerCount,
             "fingersDown": s.touch.fingersDown, "pressure": s.touch.pressure, "rawPressure": rawPressure,
             "soundRunning": soundRunning, "tuner": "\(s.tuner.activePreset) \(s.tuner.status.rawValue)",
-            "taps": s.tapTimes.count, "breath": s.breath.phase, "breathCycle": s.breath.cycle, "debugVisible": s.debugVisible, "intent": s.intent.rawValue, "eyeOpen": s.eyes.opennessNorm ?? -1, "blinkRate": s.eyes.blinkRate, "perclos": s.eyes.perclos, "eyeQ": s.eyes.quality, "body": s.body.label.rawValue, "arousal": s.body.arousal, "drowsy": s.body.drowsiness, "align": s.body.goalAlignment, "adaptLog": s.adapt.log.count, "fps": SphereView.VisualClock.fps, "world": s.world.index, "worldProg": s.world.progress, "worldName": s.world.name, "finIn": s.breathInput.level, "finActive": s.breathInput.active, "sync": s.breathInput.sync, "chapter": s.experience.chapterTitle, "cue": s.experience.cue,
+            "taps": s.tapTimes.count, "breath": s.breath.phase, "breathCycle": s.breath.cycle, "debugVisible": s.debugVisible, "intent": s.intent.rawValue,
         ]
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Settle")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

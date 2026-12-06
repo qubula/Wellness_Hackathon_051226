@@ -14,15 +14,6 @@ public final class SessionState {
     /// Current session-clock time.
     public var now: TimeInterval = 0
     public var breath = BreathState()
-    /// Experience arc: chapter, cue, breath step, intensity, coherence (docs/experience.md).
-    public var experience = ExperienceState()
-    /// Adaptive loop (docs/adaptive.md): eyes from the camera, body state + director decisions.
-    public var eyes = EyeReading()
-    public var body = BodyState()
-    public var adapt = Adaptation()
-    /// Pivot C: breath measured through the fingers, and the body-gated worlds.
-    public var breathInput = BreathInput()
-    public var world = WorldState()
 
     /// What the user needs before the session (intent picker). Drives Presets.select(intent:).
     public var intent: SessionIntent = .calm

@@ -10,26 +10,24 @@ final class SettleTunerTests: XCTestCase {
     }
 
     private func phase(at t: TimeInterval) -> SessionPhase {
-        if t < SessionTimeline.calibrateEnd { return .calibrating }
-        if t < SessionTimeline.breatheEnd { return .breathing }
-        if t < SessionTimeline.closeEnd { return .closing }
+        if t < 30 { return .calibrating }
+        if t < 270 { return .breathing }
+        if t < 300 { return .closing }
         return .summary
     }
 
     struct Sample { var t: TimeInterval; var tuner: TunerState }
 
-    /// Drives `tick()` through a fake 3-minute session at 4 Hz, setting phase/elapsed/now/pulse
+    /// Drives `tick()` through a fake 300 s session at 4 Hz, setting phase/elapsed/now/pulse
     /// itself. The synthetic heart follows the currently active preset: `rsaForPreset` gives the
-    /// RSA amplitude (bpm, aligned to breathing start) per preset, `baseHR` the
+    /// RSA amplitude (bpm, at 0.1 Hz, aligned to breathing start at 30 s) per preset, `baseHR` the
     /// overall (declining) HR trend. `quality` can drop the pulse for parts of the session.
     @discardableResult
     private func runSession(tuner: Tuner, state: SessionState,
-                            to end: TimeInterval = SessionTimeline.closeEnd, dt: TimeInterval = 0.25,
+                            to end: TimeInterval = 300, dt: TimeInterval = 0.25,
                             rsaForPreset: (Int) -> Double,
-                            baseHR: (TimeInterval) -> Double = { 72 - 6 * ($0 / SessionTimeline.closeEnd) },
-                            quality: (TimeInterval) -> Double = { _ in 0.9 },
-                            intent: SessionIntent = .calm,
-                            breathPeriod: Double = 10) -> [Sample] {
+                            baseHR: (TimeInterval) -> Double = { 72 - 6 * ($0 / 300) },
+                            quality: (TimeInterval) -> Double = { _ in 0.9 }) -> [Sample] {
         var beats: [TimeInterval] = [0.0]
         var nextBeat = 0.0
         var samples: [Sample] = []
@@ -38,13 +36,10 @@ final class SettleTunerTests: XCTestCase {
             state.phase = phase(at: t)
             state.elapsed = t
             state.now = t
-            state.intent = intent
-            state.breath = BreathState(phase: 0.5, inhaleSeconds: breathPeriod / 2,
-                                       exhaleSeconds: breathPeriod / 2)
             // Generate beats up to now, modulated by the *currently active* preset.
             while nextBeat <= t {
                 let preset = state.tuner.activePreset
-                let bpm = baseHR(nextBeat) + rsaForPreset(preset) * sin(2 * .pi * (nextBeat - SessionTimeline.calibrateEnd) / breathPeriod)
+                let bpm = baseHR(nextBeat) + rsaForPreset(preset) * sin(2 * .pi * (nextBeat - 30) / 10)
                 nextBeat += 60.0 / max(bpm, 30.0)
                 beats.append(nextBeat)
             }
@@ -74,7 +69,7 @@ final class SettleTunerTests: XCTestCase {
     func testSessionEndsOnBestPresetWithRightTexts() {
         let ud = freshUD()
         let tuner = Tuner(userDefaults: ud)
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
 
@@ -86,11 +81,11 @@ final class SettleTunerTests: XCTestCase {
         XCTAssertFalse(state.tuner.scores[2].isNaN)
         XCTAssertGreaterThan(state.tuner.scores[2], state.tuner.scores[0])
         XCTAssertGreaterThan(state.tuner.scores[2], state.tuner.scores[1])
-        XCTAssertTrue(state.tuner.scores[3].isNaN) // only 3 trials: preset 3 untried
+        XCTAssertGreaterThan(state.tuner.scores[2], state.tuner.scores[3])
 
-        // v3: statusText is ALWAYS "" (no user-facing tuner text); status enum still updates.
-        XCTAssertEqual(distinctTexts(samples), [""])
-        XCTAssertTrue(samples.allSatisfy { $0.tuner.statusText == "" })
+        // Status texts in the right order, and rare: "" -> trying -> keeping (settling).
+        XCTAssertEqual(distinctTexts(samples),
+                       ["", Tuner.tryingText, Tuner.keepingSettlingText])
         XCTAssertEqual(state.tuner.status, .keeping)
 
         // Crossfades finished cleanly.
@@ -104,7 +99,7 @@ final class SettleTunerTests: XCTestCase {
 
     func testCrossfadesAreSmoothAndMonotonic() {
         let tuner = Tuner(userDefaults: freshUD())
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
         let samples = runSession(tuner: tuner, state: state, rsaForPreset: { $0 == 2 ? 4 : 1 })
@@ -121,17 +116,17 @@ final class SettleTunerTests: XCTestCase {
         }
         if !current.isEmpty { episodes.append(current) }
 
-        XCTAssertGreaterThanOrEqual(episodes.count, 2) // trial switches at 55 s and 90 s
+        XCTAssertGreaterThanOrEqual(episodes.count, 2) // trial switches + settle switch
         for ep in episodes {
             let blends = ep.map { $0.tuner.blend }
             XCTAssertEqual(blends.first!, 0, accuracy: 1e-9) // starts at 0
             for i in 1..<blends.count {
                 XCTAssertGreaterThanOrEqual(blends[i], blends[i - 1]) // monotonic ramp
             }
-            // Episode lasts ~6 s (crossfadeSeconds), then blend == 1 with previousPreset cleared.
+            // Episode lasts ~8 s (crossfadeSeconds), then blend == 1 with previousPreset cleared.
             let duration = ep.last!.t - ep.first!.t
-            XCTAssertGreaterThan(duration, 4.5)
-            XCTAssertLessThan(duration, 8.5)
+            XCTAssertGreaterThan(duration, 6.5)
+            XCTAssertLessThan(duration, 10.5)
             let after = samples.first { $0.t > ep.last!.t && $0.tuner.previousPreset == nil }
             XCTAssertEqual(after?.tuner.blend, 1)
         }
@@ -139,34 +134,31 @@ final class SettleTunerTests: XCTestCase {
 
     func testUnscoredTrialCannotWin() {
         let tuner = Tuner(userDefaults: freshUD())
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
 
         // Preset 1 would have the biggest RSA, but the pulse quality is too low during its trial
-        // ([55, 90], scoring window [63, 90]) -> unscored. Preset 2 is the best *scored*.
+        // ([80, 130], scoring window [90, 130]) -> unscored. Preset 2 is the best *scored*.
         let rsa: (Int) -> Double = { $0 == 1 ? 9 : ($0 == 2 ? 4 : 1) }
-        let quality: (TimeInterval) -> Double = {
-            let w = SessionTimeline.calibrateEnd + 35 + Tuner.trialSkip // trial 1 scoring window start
-            return ($0 >= w && $0 < w + Tuner.trialDuration - Tuner.trialSkip) ? 0.1 : 0.9
-        }
+        let quality: (TimeInterval) -> Double = { ($0 >= 90 && $0 < 130) ? 0.1 : 0.9 }
         let samples = runSession(tuner: tuner, state: state, rsaForPreset: rsa, quality: quality)
 
         XCTAssertTrue(state.tuner.scores[1].isNaN)      // marked unscored
         XCTAssertEqual(state.tuner.activePreset, 2)      // did not win
-        XCTAssertEqual(distinctTexts(samples), [""])     // v3: statusText always ""
+        XCTAssertEqual(distinctTexts(samples),
+                       ["", Tuner.tryingText, Tuner.keepingSettlingText])
     }
 
-    func testSettleKeepsStatusButNeverShowsText() {
+    func testHonestKeepingTextWhenNothingImproved() {
         let tuner = Tuner(userDefaults: freshUD())
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
-        // Preset 0 has the biggest RSA -> settle switches back to it, but with no text (v3).
+        // All presets except the first produce a small RSA, so the winner is the first trial's
+        // preset and its score does not improve on itself -> honest "keeping this one".
         let samples = runSession(tuner: tuner, state: state, rsaForPreset: { $0 == 0 ? 4 : 1 })
-        XCTAssertEqual(state.tuner.activePreset, 0)
-        XCTAssertEqual(distinctTexts(samples), [""])
-        XCTAssertTrue(samples.allSatisfy { $0.tuner.statusText == "" })
+        XCTAssertEqual(distinctTexts(samples), ["", Tuner.tryingText, Tuner.keepingPlainText])
         XCTAssertEqual(state.tuner.status, .keeping)
     }
 
@@ -189,16 +181,16 @@ final class SettleTunerTests: XCTestCase {
         XCTAssertEqual(state.tuner.status, .idle)
 
         // First breathing tick starts trial 0 on preset 2 (best-known), crossfading from 0.
-        state.phase = .breathing; state.elapsed = SessionTimeline.calibrateEnd + 0.25; state.now = state.elapsed
-        state.pulse = PulseReading(bpm: 70, smoothedBPM: 70, beatTimes: [SessionTimeline.calibrateEnd], quality: 0.9, source: .camera)
+        state.phase = .breathing; state.elapsed = 30.25; state.now = 30.25
+        state.pulse = PulseReading(bpm: 70, smoothedBPM: 70, beatTimes: [30.0], quality: 0.9, source: .camera)
         tuner.tick(state: state)
         XCTAssertEqual(state.tuner.activePreset, 2)
         XCTAssertEqual(state.tuner.previousPreset, 0)
         XCTAssertEqual(state.tuner.blend, 0) // crossfade just started
-        XCTAssertEqual(state.tuner.statusText, "") // v3: no tuner text
+        XCTAssertEqual(state.tuner.statusText, Tuner.tryingText)
 
-        // 2 s later the blend has ramped to 2 / crossfadeSeconds.
-        state.elapsed = SessionTimeline.calibrateEnd + 2.25; state.now = state.elapsed
+        // 2 s later the blend has ramped to 2/8.
+        state.elapsed = 32.25; state.now = 32.25
         tuner.tick(state: state)
         XCTAssertEqual(state.tuner.blend, 2.0 / Tuner.crossfadeSeconds, accuracy: 1e-9)
         XCTAssertEqual(state.tuner.previousPreset, 0)
@@ -209,14 +201,14 @@ final class SettleTunerTests: XCTestCase {
     func testResetOnNewSession() {
         let ud = freshUD()
         let tuner = Tuner(userDefaults: ud)
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
         _ = runSession(tuner: tuner, state: state, to: 120, rsaForPreset: { _ in 2 })
         XCTAssertFalse(state.tuner.scores[0].isNaN) // trial 0 was scored
 
         // Session ends -> summary -> new session -> calibrating: tuner resets.
-        state.phase = .summary; state.elapsed = SessionTimeline.closeEnd; state.now = SessionTimeline.closeEnd
+        state.phase = .summary; state.elapsed = 300; state.now = 300
         tuner.tick(state: state)
         state.phase = .calibrating; state.elapsed = 0; state.now = 0
         tuner.tick(state: state)
@@ -228,10 +220,10 @@ final class SettleTunerTests: XCTestCase {
         XCTAssertEqual(state.tuner.blend, 1)
 
         // New session runs trials again from scratch.
-        state.phase = .breathing; state.elapsed = SessionTimeline.calibrateEnd + 0.25; state.now = state.elapsed
-        state.pulse = PulseReading(bpm: 70, smoothedBPM: 70, beatTimes: [SessionTimeline.calibrateEnd], quality: 0.9, source: .camera)
+        state.phase = .breathing; state.elapsed = 30.25; state.now = 30.25
+        state.pulse = PulseReading(bpm: 70, smoothedBPM: 70, beatTimes: [30.0], quality: 0.9, source: .camera)
         tuner.tick(state: state)
-        XCTAssertEqual(state.tuner.statusText, "") // v3: no tuner text
+        XCTAssertEqual(state.tuner.statusText, Tuner.tryingText)
         XCTAssertEqual(state.tuner.activePreset, 0) // fixedOrder[0] == 0, already active
     }
 
@@ -240,7 +232,7 @@ final class SettleTunerTests: XCTestCase {
     func testPersistenceAccumulates() {
         let ud = freshUD()
         let tuner = Tuner(userDefaults: ud)
-        tuner.fixedOrder = [0, 1, 2]
+        tuner.fixedOrder = [0, 1, 2, 3]
         let state = SessionState()
         tuner.start(state: state, clock: LiveClock())
         _ = runSession(tuner: tuner, state: state, rsaForPreset: { _ in 2 })
@@ -248,7 +240,7 @@ final class SettleTunerTests: XCTestCase {
         XCTAssertEqual(ud.integer(forKey: "settle.tuner.preset.0.count"), 1)
 
         // Second session: count 2, mean is the average of both.
-        state.phase = .summary; state.elapsed = SessionTimeline.closeEnd; state.now = SessionTimeline.closeEnd
+        state.phase = .summary; state.elapsed = 300; state.now = 300
         tuner.tick(state: state)
         state.phase = .calibrating; state.elapsed = 0; state.now = 0
         tuner.tick(state: state)
@@ -257,44 +249,5 @@ final class SettleTunerTests: XCTestCase {
         let mean = ud.double(forKey: "settle.tuner.preset.0.mean")
         let expected = (score0 + state.tuner.scores[0]) / 2
         XCTAssertEqual(mean, expected, accuracy: 1e-9)
-    }
-
-    // MARK: - Variable breath period (per-program patterns)
-
-    func testSessionWith12sBreathPeriod() {
-        let tuner = Tuner(userDefaults: freshUD())
-        tuner.fixedOrder = [0, 1, 2]
-        let state = SessionState()
-        tuner.start(state: state, clock: LiveClock())
-        // 12 s breath cycles (variable period); preset 2 has the biggest RSA (±4 bpm at 1/12 Hz).
-        let samples = runSession(tuner: tuner, state: state, rsaForPreset: { $0 == 2 ? 4 : 1 },
-                                 breathPeriod: 12)
-        XCTAssertEqual(state.tuner.activePreset, 2)
-        XCTAssertGreaterThan(state.tuner.scores[2], state.tuner.scores[0])
-        XCTAssertEqual(distinctTexts(samples), [""]) // v3: statusText always ""
-    }
-
-    // MARK: - Energise: rotate variations, but no text, never persist
-
-    func testEnergizeRotatesButNeverSaysKeeping() {
-        let ud = freshUD()
-        let tuner = Tuner(userDefaults: ud)
-        tuner.fixedOrder = [0, 1, 2]
-        let state = SessionState()
-        tuner.start(state: state, clock: LiveClock())
-        let samples = runSession(tuner: tuner, state: state, rsaForPreset: { _ in 2 },
-                                 intent: .energize)
-
-        let texts = distinctTexts(samples)
-        XCTAssertFalse(texts.contains { $0.contains("keeping") })
-        XCTAssertTrue(texts.allSatisfy { $0 == "" })
-        XCTAssertTrue(samples.allSatisfy { $0.tuner.statusText == "" })
-        // Variations still rotated (trials ran): the last trial's preset is active at the end.
-        XCTAssertEqual(state.tuner.activePreset, 2)
-        // Nothing scored, nothing persisted.
-        XCTAssertTrue(state.tuner.scores.allSatisfy { $0.isNaN })
-        for p in 0..<Presets.all.count {
-            XCTAssertEqual(ud.integer(forKey: "settle.tuner.preset.\(p).count"), 0)
-        }
     }
 }

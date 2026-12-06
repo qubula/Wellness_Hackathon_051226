@@ -1,7 +1,6 @@
 import SwiftUI
 import AVFoundation
 import SettleCore
-import SettleCamera
 
 /// Test panel (⌥⌘D): system check for every part + heart-rate test (camera vs. tap-along).
 /// Space = one felt beat, C = clear taps. Owner: Claude Code.
@@ -13,10 +12,7 @@ struct DebugOverlay: View {
         HStack(alignment: .top, spacing: 12) {
             SystemCheck(state: state, health: health)
             Spacer()
-            VStack(spacing: 12) {
-                LivePulse(state: state, health: health)
-                HeartRateTest(state: state)
-            }
+            HeartRateTest(state: state)
         }
         .padding(16)
         .padding(.top, 14)
@@ -240,66 +236,6 @@ private struct HRChart: View {
                      at: CGPoint(x: 10, y: 7))
             ctx.draw(Text(String(format: "%.0f", lo)).font(.system(size: 9)).foregroundColor(.white.opacity(0.4)),
                      at: CGPoint(x: 10, y: size.height - 14))
-        }
-    }
-}
-
-
-// MARK: - Live pulse (camera waveform + detected beats, trackpad pressure)
-
-/// What the camera actually sees: the band-passed colour signal from your face (POS), with a
-/// tick on every detected beat, and the trackpad pressure under your fingers. If the top line
-/// shows a steady wave with a tick per heartbeat, the pulse is working.
-private struct LivePulse: View {
-    let state: SessionState
-    let health: HealthMonitor
-
-    var body: some View {
-        Panel(title: "Live pulse (camera, from your face)") {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-                let wave: (times: [Double], values: [Double]) = health.camera?.processor.recentWaveform(seconds: 8) ?? (times: [], values: [])
-                let beats = health.camera?.processor.recentBeats(seconds: 8) ?? []
-                let trace = health.pressureTrace
-                Canvas { ctx, size in
-                    let now = max(wave.times.last ?? state.now, trace.last?.t ?? 0)
-                    let window = 8.0
-                    func x(_ t: Double) -> CGFloat { CGFloat(1 - (now - t) / window) * size.width }
-                    let waveH = size.height * 0.62
-                    // Camera waveform
-                    var p = Path()
-                    for (i, (t, v)) in zip(wave.times, wave.values).enumerated() {
-                        let pt = CGPoint(x: x(t), y: waveH / 2 - CGFloat(v) * waveH * 0.42)
-                        if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                    }
-                    ctx.stroke(p, with: .color(.cyan), lineWidth: 1.6)
-                    // Beat ticks
-                    for b in beats where now - b < window {
-                        var tick = Path()
-                        tick.move(to: CGPoint(x: x(b), y: 2)); tick.addLine(to: CGPoint(x: x(b), y: waveH - 2))
-                        ctx.stroke(tick, with: .color(.red.opacity(0.7)), lineWidth: 1)
-                    }
-                    // Trackpad pressure
-                    let top = waveH + 8, h = size.height - top
-                    var q = Path()
-                    for (i, s) in trace.enumerated() where now - s.t < window {
-                        let pt = CGPoint(x: x(s.t), y: top + h - CGFloat(min(s.p, 1)) * h)
-                        if i == 0 || q.isEmpty { q.move(to: pt) } else { q.addLine(to: pt) }
-                    }
-                    ctx.stroke(q, with: .color(.orange.opacity(0.85)), lineWidth: 1.2)
-                    ctx.draw(Text("trackpad pressure").font(.system(size: 9)).foregroundColor(.orange.opacity(0.7)),
-                             at: CGPoint(x: 52, y: top + 6))
-                    if wave.values.isEmpty {
-                        ctx.draw(Text("no camera signal yet").font(.system(size: 11)).foregroundColor(.white.opacity(0.5)),
-                                 at: CGPoint(x: size.width / 2, y: waveH / 2))
-                    }
-                }
-                .frame(height: 120)
-            }
-            let p = state.cameraPulse
-            Text(p.bpm.map { String(format: "%.0f bpm · quality %.0f%%", $0, p.quality * 100) }
-                 ?? String(format: "searching · quality %.0f%%", p.quality * 100))
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.7))
         }
     }
 }

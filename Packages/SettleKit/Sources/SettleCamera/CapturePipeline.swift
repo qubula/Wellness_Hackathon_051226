@@ -21,12 +21,6 @@ final class CapturePipeline: NSObject {
     private let queue = DispatchQueue(label: "settle.camera.capture")
     private var session: AVCaptureSession?
     private let faceRequest = VNDetectFaceRectanglesRequest()
-    private let landmarksRequest = VNDetectFaceLandmarksRequest()
-    // Landmarks run every ~3rd frame (≈10 Hz); the stride adapts to keep each call < 8 ms.
-    private var landmarkStride = 3
-    private var lastLandmarkMs: Double = 0
-    private var lastEar: Double? = nil
-    private var lastLandmarkConf: Double = 1
     private var frameCount = 0
     private var anchorClock: TimeInterval = 0
     private var anchorPts: CMTime = .invalid
@@ -198,38 +192,8 @@ final class CapturePipeline: NSObject {
         if faceFound, let box = smoothedBox {
             lastRGB = FaceROI.meanRGB(pixelBuffer: pb, faceBox: box)
         }
-        // Eye landmarks (docs/adaptive.md) every ~stride frames, inside the current face box.
-        var ear: Double? = nil
-        var landmarkConf = lastLandmarkConf
-        if frameCount % landmarkStride == 2, let box = smoothedBox {
-            let t0 = CFAbsoluteTimeGetCurrent()
-            landmarksRequest.regionOfInterest = box
-            let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up, options: [:])
-            if (try? handler.perform([landmarksRequest])) != nil,
-               let obs = (landmarksRequest.results as? [VNFaceObservation])?.first,
-               let lm = obs.landmarks {
-                var ears: [Double] = []
-                for eye in [lm.leftEye, lm.rightEye] {
-                    if let region = eye,
-                       let e = EyeMath.aspectRatio(points: region.normalizedPoints.map { (x: $0.x, y: $0.y) }) {
-                        ears.append(e)
-                    }
-                }
-                if !ears.isEmpty {
-                    lastEar = ears.reduce(0, +) / Double(ears.count)
-                    lastLandmarkConf = Double(obs.confidence)
-                }
-            }
-            let ms = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
-            lastLandmarkMs = ms
-            // Budget < 8 ms per call: if we're behind, skip more frames (never block).
-            landmarkStride = ms > 8 ? min(12, landmarkStride + 1) : max(3, landmarkStride - 1)
-            ear = lastEar
-            landmarkConf = lastLandmarkConf
-        }
         onSample(CameraRawSample(t: t, r: lastRGB.r, g: lastRGB.g, b: lastRGB.b,
-                                 faceFound: faceFound, roiMotion: lastRoiMotion,
-                                 ear: ear, landmarkConfidence: landmarkConf))
+                                 faceFound: faceFound, roiMotion: lastRoiMotion))
     }
 
     @discardableResult

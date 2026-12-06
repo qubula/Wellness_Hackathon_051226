@@ -1,58 +1,76 @@
-# Settle — pitch video storyboard
+# Settle — storyboard: what we communicate
 
-> **Status (repo formatting pass, 16:30):** draft written 12:15 against the v1 experience; redo the app-recording scenes (S03–S07) against the shipped v3 screens — see `docs/experience.md`, `docs/adaptive.md`, `docs/media/`.
+High-level communication plan for the pitch video. Deliberately NOT a production plan: the video is made in Remotion later, after the build settles. No timings, shot lists, keys or exact on-screen strings here on purpose — the app and its wording are still changing while we build. This file answers: why we are building this, who it is for, and what the video must say, in what order. Kuba edits and audits this file.
 
-12 scenes, 2:30 total. Companion to `SCRIPT.md` (same scene IDs and times).
+## Why we are building this
 
-## Visual language (all scenes)
+- **Problem:** fast-paced laptop work — especially agentic work, where your AI agent is busy and you are just waiting. That waiting is dead time, and the usual "break" (scrolling) doesn't reset you. Lowering stress is one reason to take a break; energising is another. The point is a real, mindful break.
+- **Idea:** a short mindful break on the laptop you already own — one you can take *while* your agent works, so the wait becomes time to actually relax and refresh instead of waiting.
+- **Approach:** you say what you need (relax, focus, energise, …); Settle runs a short program for that goal that keeps evolving. Your body is in the loop: the camera (pulse, eyes) and the trackpad (touch) read how you are, and the session adapts to your live response — the body steers it. All on-device.
+- **Result:** a few minutes where you watch your own body respond — your heart following your breath, a before/after at the end, and what Settle adjusted for you.
+- **Impact:** a break that actually happens and measurably works — no wearable, nothing leaves the laptop. Bought by companies for their teams, usable at home.
 
-- Background pure black `#000`. One soft glowing sphere (CSS radial-gradient, heavy blur) in motion-graphic scenes; the real sphere in recordings.
-- Typography: system font (`-apple-system, system-ui`), weights 200–300, white at 40–80% opacity, generous tracking on small caps labels, lots of empty space. Matches the app.
-- Motion: slow opacity fades (0.8–1.2 s) as the ONLY transition. One very slow scale (1.00 → 1.02 over a whole scene) on recordings. Nothing flickers, nothing strobes; max 1 change per ~0.8 s.
-- Recordings are letterboxed centered at native resolution, no borders, no drop shadows.
-- VISION scenes (S10, S11) carry a persistent small-caps corner label `where this goes next` at 35% white and a slightly dimmed treatment so they can never be mistaken for live footage (honesty rule, BRIEF §9).
-- Audio: VO throughout; under S03–S07 the app's own breath-locked sound from the recording at low volume, no added music.
+## Who it is for
 
-## Scenes
+People doing fast-paced laptop and agentic work — the break fits into the gap while an agent works for you. Also anyone under pressure at work (companies buy it for staff) and at home.
 
-| # | Scene | Dur | Remotion composition idea | Asset needed | LIVE / VISION |
-| --- | --- | --- | --- | --- | --- |
-| S01 | 0:00–0:10 | 10 s | Fade in from black on a locked-off shot of a desk at night, one lamp, person at laptop. Text `11:47 pm` fades in bottom-left at 40%. | `rec/desk-late.mov` — webcam/phone on tripod, Kuba at the desk, evening, ~20 s raw | LIVE (footage of the team, not app) |
-| S02 | 0:10–0:20 | 10 s | Black. Centered line `a break that doesn't work` fades in at 60%, holds, fades out. Cut from S01 on black. | None (motion graphics + VO) | LIVE (typographic) |
-| S03 | 0:20–0:30 | 10 s | Recording full-frame. Idle screen, sphere at rest, prompt line visible; then fingers enter frame on the trackpad (real capture). | `rec/session-start.mov` — app idle → Return → fingers down (first ~15 s of a live session) | LIVE (app recording) |
-| S04 | 0:30–0:46 | 16 s | Continue recording: sphere wakes, `Finding your pulse…` → `Got it. Settle in.`, bpm number appears and ticks. Slow scale 1.00→1.02. | `rec/session-calibrate.mov` — calibration phase through first live bpm | LIVE |
-| S05 | 0:46–1:10 | 24 s | Recording: sphere swelling/settling on the 4 s in / 6 s out, bpm visibly rising/falling with breath. Same slow scale. | `rec/session-breathing.mov` — breathing phase with bpm label, ~60–90 s raw, cut to 24 s | LIVE |
-| S06 | 1:10–1:26 | 16 s | Recording: preset crossfade (colour/sound change), status line `trying a variation…` → `keeping this, you're settling.` | `rec/session-tuner.mov` — one full tuner trial + keep decision, ~60 s raw | LIVE |
-| S07 | 1:26–1:38 | 12 s | Recording: closing dim, then summary screen with before/after lines and the walk nudge. Hold on summary 5 s. | `rec/session-summary.mov` — closing + summary + nudge | LIVE |
-| S08 | 1:38–1:50 | 12 s | Motion graphics on black: small camera glyph and trackpad glyph fade in left/right, converge (slow fade, no slide) into one glowing sphere, then the caption line. | None (CSS glyphs + sphere gradient) | LIVE (diagram of shipped pipeline) |
-| S09 | 1:50–2:00 | 10 s | Black, one centered line fading in at 70%, hold, fade out. | None | LIVE (claim card, allowed wording verbatim) |
-| S10 | 2:00–2:12 | 12 s | VISION mock: three motion-graphic frames cross-fading slowly — a calendar card "5-minute reset, 15:00", a company/team frame, a home evening frame. Corner label `where this goes next`. | None — build in Remotion; optionally `vis/workplace-*.png` stills rendered from the same style | VISION (labelled) |
-| S11 | 2:12–2:20 | 8 s | VISION mock: Watch on wrist, a personal breathing-rate dial, an anonymous team-level view. Same corner label, same dimmed treatment. | None — Remotion mockups (`vis/watch.png`, `vis/resonance.png`, `vis/team.png` if pre-rendered) | VISION (labelled) — resonance rate NOT shipped (C3) |
-| S12 | 2:20–2:30 | 10 s | Black. The glowing sphere breathes once (scale pulse ~10 s), dims. Title `Settle` fades in at 80%, tagline at 40%, fade to black. | None — sphere is a Remotion gradient animation (matches SphereView look) | LIVE (brand card) |
+### Settle in one minute
 
-## Shot list — screen recordings to capture at 14:30 (≤ 15 min total)
+| | |
+|---|---|
+| **What it is** | A macOS app: one short session per break, with a different program per goal (relax, focus, energise, balance, ground, reflect, joy) |
+| **Who it is for** | Fast-paced laptop/agentic workers, teams at work, anyone at home |
+| **How you use it** | Open the app, say what you need, and follow the session — no setup, no settings |
+| **What senses you** | The laptop's own camera (pulse, eyes) and trackpad (touch) — all processed on-device |
+| **Privacy** | Nothing leaves the laptop; no accounts, no cloud, no network during a session |
+| **Status** | Working hackathon prototype for the live demo |
 
-Setup before rolling: macOS video effects OFF (Center Stage/Portrait/Studio Light), Low Power Mode OFF, camera permission granted, even front light on the face, no bright window behind, app launched cold once already (launch < 30 s verified), cursor parked off-screen, QuickTime/Screen Recording at 1080p.
+## The arc — what the video says, in order
 
-Keys: **Return** = start session · **⌘→** = skip 30 s · **Esc** = back to idle · **⌥⌘R** = replay (plays `demo.json`, else latest recording) · **⌥⌘D** = debug/test panel.
+Opening (agreed with Kuba): the video starts in VS Code — a huge amount of code streaming in as the agents write super fast — then an isolated shot of the Claude bar, thinking (spinner + a verb, e.g. "Discombobulating…"), then a Settle notification: time to relax, you haven't in a long time. Over this, the VO message: we move faster and faster, and sometimes it matters to just chill out and refresh — and the perfect time is while your agent is running. Settle realises that by itself; in the video it is faked (the prototype is v1). Then Settle's own interface and the experience of a session (the UI is being rebuilt right now, so the video shows the current build).
 
-| Order | Clip | What to do | Keys | Raw length | Budget |
-| --- | --- | --- | --- | --- | --- |
-| 0 | `rec/replay-full.mov` | Start screen recording, then press ⌥⌘R and let the full 5-min replay run to the end while shooting the rest. Master backup; all session clips can be cut from this if needed. | ⌥⌘R | 5:00 (runs in background) | 0:30 to start |
-| 1 | `rec/desk-late.mov` | Phone/webcam on tripod: Kuba at the desk in evening light, looking at screen, shoulders up, one slow exhale. 1–2 takes. | — | 20 s | 2 min |
-| 2 | `rec/session-start.mov` | Fresh app (Esc to idle). Hold idle screen 4 s, press Return, rest two fingers on the trackpad, hold through fingers-down + first prompt change. | Return | 20 s | 1 min |
-| 3 | `rec/session-calibrate.mov` | Same session continues: capture `Finding your pulse…` → `Got it. Settle in.` → first live bpm. Skip ahead if needed. | ⌘→ ×1 if slow | 40 s | 1:30 |
-| 4 | `rec/session-breathing.mov` | Capture breathing phase with bpm rising/falling with the sphere: at least 3 full breath cycles visible in the bpm number. | ⌘→ to reach | 90 s | 2 min |
-| 5 | `rec/session-tuner.mov` | Capture one tuner decision: `trying a variation…`, the preset crossfade, then `keeping this…`. Use ⌘→ to land on a trial boundary. | ⌘→ as needed | 60 s | 2 min |
-| 6 | `rec/session-summary.mov` | Skip to the end: closing dim → summary screen (hold 6 s) → walk nudge. | ⌘→ ×several | 30 s | 2 min |
-| 7 | `rec/debug-panel.mov` | Optional backup only (NOT used in the video — debug overlay is not product): 20 s of ⌥⌘D test panel with green checks and camera-vs-tap bpm. | ⌥⌘D, then off | 20 s | 1 min |
+1. **The rush.** VS Code, code streaming in fast — agents writing, a huge amount of work piling up.
+2. **Claude is coding.** Isolated shot of the Claude chat bar, thinking.
+3. **The nudge.** Settle notification: time to relax — you haven't in a long time.
+4. **The message.** Faster and faster — sometimes you just need to chill out and refresh. The perfect moment is while the agent runs; Settle notices by itself (faked in the video, prototype is v1).
+5. **Settle itself.** Its interface and a session's experience (current build; UI in flux).
+6. **What Settle is.** One short session: say what you need, and a program for that goal runs and keeps evolving. Different goals, genuinely different experiences.
+7. **Your body steers it.** Camera and trackpad read your pulse, eyes and touch; the session adapts live — and you watch your heart follow your breath.
+8. **You see it work.** Before/after at the end, plus what Settle adjusted for you.
+9. **On-device.** Nothing leaves the laptop. No wearable.
+10. **Evidence, one line, allowed wording only** (rules below).
+11. **Where it is used / where it goes next** — vision beats, labelled on screen `where this goes next`: at work, a reset companies buy for their teams; at home. Next: companion devices, anonymous team-level insights.
+12. **Close.** Name + tagline.
 
-Total hands-on time ≈ 13 min. If anything fails, S03–S07 can all be cut from `rec/replay-full.mov` (replay runs the identical UI; the small REPLAY mark is cropped or covered by the letterbox in Remotion).
+## Intro clip — copy v2 (Kuba edits the words here)
 
-## Remotion build notes
+Rework of the `IntroAd` clip after Kuba's feedback: first two scenes stay; the Claude thinking scene gets longer (~4 s); NO slide transition (hard cuts only); new Swiss type (the app moved to Swiss typography — the ad matches); the app-UI scene is REMOVED (the app is still being rebuilt — concepts only, no app screens until the build settles); copy is plain and direct, framed on "everything is about being faster" ("build it faster" typed into Claude) and needing a real break during work. Concepts from the current docs: `docs/pivot.md` (your body is the controller — breath via fingers on the trackpad, worlds unlocked by body signals), `docs/signals.md` (heart / breath / eyes / grip).
 
-- One `<Composition>` per scene S01–S12, durations as above, 1920×1080, 30 fps, assembled in order in a root composition of 150 s (4500 frames).
-- Shared `<Fade>` helper: opacity 0→1 over 24–36 frames, ease-out. Use for every element; no other transition type.
-- Recordings via `<Video>` / `<OffthreadVideo>` with `rec/…` paths; apply a single slow `scale` interpolation per scene.
-- Sphere in MG scenes: absolutely-positioned div, `radial-gradient`, `filter: blur(40px)`, animated scale keyed to a 10 s sine (inhale/exhale) — never faster.
-- Vision label component `<VisionLabel>` reused in S10–S11.
+| # | Time | Visual | The ONE line on screen |
+| --- | --- | --- | --- |
+| 1 | 0.0–2.2 s | VS Code full-bleed, code rushing (~25 lines/s), tabs flipping every ~12 f, punch zoom 1.00→1.06 | (none — the rush is the message) |
+| 2 | 2.2–6.2 s (longer) | Isolated zoomed Claude bar: user types `build it faster`, presses Enter, spinner + `Discombobulating…` | (none — the typed line is the message) |
+| 3 | 6.2–8.0 s | Hard cut back to VS Code; Settle notification top-right | notification: **Settle** — "You've been at it a while. Time for a break." |
+| 4 | 8.0–9.8 s | Black card | `everything is about being faster.` |
+| 5 | 9.8–11.6 s | Black card | `so take a real break — even now, while it works.` |
+| 6 | 11.6–13.8 s | Black card, concept only, NO app UI | `your body is the controller.` |
+| 7 | 13.8–16.0 s | Close card | `Settle` + one tagline line (Kuba picks from NOTES.md drafts) |
+
+Style & motion rules for v2: hard cuts only — `pushCut` (~12 f with punch) between all scenes, max one 4–6 f fade-through-black, no slide, no flashes; type = Swiss grotesque (Helvetica Neue / -apple-system), weight 500, tracking ≈ −0.02 em, 72–96 px, white on `#000`, one line per card; scene 2 ≈ 4 s, all others ≤ 2.5 s.
+
+## Production assets (started)
+
+- Opening assets in Remotion (`video/src`): 1:1 rebuild of the VS Code window (dark theme) with fast code streaming, the Claude chat bar with thinking spinner/verbs, and the macOS Settle notification — all rebuilt from spec, no screenshots of real apps (internal demo). `IntroAd` v1 rendered (`video/out/intro-ad.mp4`, 13.2 s); **v2 done** per the approved copy above: `video/out/intro-ad-v2.mp4` (1920x1080@30, 480 f = 16.0 s, h264; stills + verification notes in `video/out/preview/INTROAD-v2.md` and `ad2-f*.png`).
+
+## Wording rules (hard)
+
+- Allowed claim, verbatim: "Built on HRV biofeedback, a clinically studied technique." — slow-breathing programs only. Energise/Joy are described as "designed to wake you up / lift your mood", never as clinical.
+- Never say: medical claims, "AI-powered", productivity gains, colour/frequency effects, personal resonance rate (not shipped).
+- Honesty: anything not live in the app is a labelled vision beat (`where this goes next`); everything else is real screen capture of the app.
+- No flicker or strobe; slow, calm pacing (BRIEF §4).
+
+## Open for Kuba
+
+- Tagline for the close (three drafts in NOTES.md).
+- Vision beats (9) in or out.
+- Target length (BRIEF: 2–3 min).

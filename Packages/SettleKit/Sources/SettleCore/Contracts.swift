@@ -108,21 +108,9 @@ public struct SessionSummary: Codable, Sendable, Equatable {
     /// C7: optional 1–5 self-rating.
     public var tensionBefore: Int?
     public var tensionAfter: Int?
-    /// Breath cycles elapsed during breathing (docs/experience.md §2: shown for fast programs).
-    public var breathsTaken: Int
-    /// Highest instantaneous HR (bpm) during breathing.
-    public var peakBPM: Double
-    /// False for programs that don't measure RSA (Energise) — summary shows HR instead.
-    public var measuredRSA: Bool
-    /// Top human-readable adjustment lines from the Director's log ("What Settle adjusted for you").
-    public var adjustments: [String]
-    /// One-line body story, e.g. "You settled 7 bpm below your starting rate."
-    public var bodyStory: String
 
     public init(startBPM: Double = 0, endBPM: Double = 0, startRSA: Double = 0, endRSA: Double = 0,
-                duration: TimeInterval = 0, tensionBefore: Int? = nil, tensionAfter: Int? = nil,
-                breathsTaken: Int = 0, peakBPM: Double = 0, measuredRSA: Bool = true,
-                adjustments: [String] = [], bodyStory: String = "") {
+                duration: TimeInterval = 0, tensionBefore: Int? = nil, tensionAfter: Int? = nil) {
         self.startBPM = startBPM
         self.endBPM = endBPM
         self.startRSA = startRSA
@@ -130,18 +118,12 @@ public struct SessionSummary: Codable, Sendable, Equatable {
         self.duration = duration
         self.tensionBefore = tensionBefore
         self.tensionAfter = tensionAfter
-        self.breathsTaken = breathsTaken
-        self.peakBPM = peakBPM
-        self.measuredRSA = measuredRSA
-        self.adjustments = adjustments
-        self.bodyStory = bodyStory
     }
 }
 
-/// Session timeline (pivot C). Arrive 0–10 s, then worlds until WorldState.finished (≈ 2 min,
-/// hard cap breatheEnd), then a 15 s landing. closeEnd is the hard cap of the whole session.
+/// Fixed session timeline (brief §3). Seconds since session start.
 public enum SessionTimeline {
-    public static let calibrateEnd: TimeInterval = 10
-    public static let breatheEnd: TimeInterval = 160
-    public static let closeEnd: TimeInterval = 175
+    public static let calibrateEnd: TimeInterval = 30
+    public static let breatheEnd: TimeInterval = 270
+    public static let closeEnd: TimeInterval = 300
 }
